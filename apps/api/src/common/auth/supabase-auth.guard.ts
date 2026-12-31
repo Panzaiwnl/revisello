@@ -2,30 +2,35 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import type { JWTPayload, createRemoteJWKSet } from 'jose';
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { EnvConfig } from '../../config/env';
 import { AuthenticatedUser, RequestWithAuth } from './current-user.decorator';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
-type JoseModule = typeof import('jose');
-
-const importEsm = new Function('specifier', 'return import(specifier)') as <T>(
-  specifier: string,
-) => Promise<T>;
-
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
-  private josePromise: Promise<JoseModule> | null = null;
-  private jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+  private readonly logger = new Logger(SupabaseAuthGuard.name);
+  private readonly supabase: SupabaseClient | null;
 
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService<EnvConfig, true>,
-  ) {}
+  ) {
+    const supabaseUrl = this.config.get('SUPABASE_URL', { infer: true });
+    const serviceRoleKey = this.config.get('SUPABASE_SERVICE_ROLE_KEY', { infer: true });
+
+    this.supabase =
+      supabaseUrl && serviceRoleKey
+        ? createClient(supabaseUrl, serviceRoleKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          })
+        : null;
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -47,9 +52,9 @@ export class SupabaseAuthGuard implements CanActivate {
       });
     }
 
-    const payload = await this.verifyToken(token);
-    const sub = typeof payload.sub === 'string' ? payload.sub : '';
-    const email = typeof payload['email'] === 'string' ? payload['email'] : '';
+    const supabaseUser = await this.verifyToken(token);
+    const sub = typeof supabaseUser.id === 'string' ? supabaseUser.id : '';
+    const email = typeof supabaseUser.email === 'string' ? supabaseUser.email : '';
 
     if (!sub || !email) {
       throw new UnauthorizedException({
@@ -58,7 +63,7 @@ export class SupabaseAuthGuard implements CanActivate {
       });
     }
 
-    const userMetadata = payload['user_metadata'];
+    const userMetadata = supabaseUser.user_metadata;
     let fullName = email.split('@')[0] ?? 'Usuário';
     if (userMetadata && typeof userMetadata === 'object') {
       const meta = userMetadata as Record<string, unknown>;
@@ -91,44 +96,35 @@ export class SupabaseAuthGuard implements CanActivate {
     return token.trim();
   }
 
-  private getJose(): Promise<JoseModule> {
-    if (!this.josePromise) {
-      this.josePromise = importEsm<JoseModule>('jose');
+  private async verifyToken(token: string): Promise<User> {
+    if (!this.supabase) {
+      throw new UnauthorizedException({
+        code: 'AUTH_NOT_CONFIGURED',
+        message: 'Autenticação Supabase não configurada no servidor.',
+      });
     }
-    return this.josePromise;
-  }
-
-  private async verifyToken(token: string): Promise<JWTPayload> {
-    const jwtSecret = this.config.get('SUPABASE_JWT_SECRET', { infer: true });
-    const supabaseUrl = this.config.get('SUPABASE_URL', { infer: true });
 
     try {
-      const { createRemoteJWKSet, jwtVerify } = await this.getJose();
-
-      if (jwtSecret) {
-        const secretKey = new TextEncoder().encode(jwtSecret);
-        const { payload } = await jwtVerify(token, secretKey);
-        return payload;
+      const { data, error } = await this.supabase.auth.getUser(token);
+      if (error || !data.user) {
+        this.logger.warn(`Supabase token verification failed: ${error?.message ?? 'no user'}`);
+        throw new UnauthorizedException({
+          code: 'INVALID_AUTH_TOKEN',
+          message: 'Sessão expirada ou token de autenticação inválido.',
+        });
       }
-
-      if (supabaseUrl) {
-        if (!this.jwks) {
-          const jwksUrl = new URL('/auth/v1/.well-known/jwks.json', supabaseUrl);
-          this.jwks = createRemoteJWKSet(jwksUrl);
-        }
-        const { payload } = await jwtVerify(token, this.jwks);
-        return payload;
+      return data.user;
+    } catch (err) {
+      if (err instanceof UnauthorizedException) {
+        throw err;
       }
-    } catch {
+      this.logger.warn(
+        `Unexpected error verifying Supabase token: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new UnauthorizedException({
         code: 'INVALID_AUTH_TOKEN',
         message: 'Sessão expirada ou token de autenticação inválido.',
       });
     }
-
-    throw new UnauthorizedException({
-      code: 'AUTH_NOT_CONFIGURED',
-      message: 'Autenticação Supabase não configurada no servidor.',
-    });
   }
 }
