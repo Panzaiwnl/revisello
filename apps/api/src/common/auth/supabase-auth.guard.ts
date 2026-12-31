@@ -6,13 +6,20 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import type { JWTPayload, createRemoteJWKSet } from 'jose';
 import { EnvConfig } from '../../config/env';
 import { AuthenticatedUser, RequestWithAuth } from './current-user.decorator';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
+type JoseModule = typeof import('jose');
+
+const importEsm = new Function('specifier', 'return import(specifier)') as <T>(
+  specifier: string,
+) => Promise<T>;
+
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
+  private josePromise: Promise<JoseModule> | null = null;
   private jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
   constructor(
@@ -84,11 +91,20 @@ export class SupabaseAuthGuard implements CanActivate {
     return token.trim();
   }
 
+  private getJose(): Promise<JoseModule> {
+    if (!this.josePromise) {
+      this.josePromise = importEsm<JoseModule>('jose');
+    }
+    return this.josePromise;
+  }
+
   private async verifyToken(token: string): Promise<JWTPayload> {
     const jwtSecret = this.config.get('SUPABASE_JWT_SECRET', { infer: true });
     const supabaseUrl = this.config.get('SUPABASE_URL', { infer: true });
 
     try {
+      const { createRemoteJWKSet, jwtVerify } = await this.getJose();
+
       if (jwtSecret) {
         const secretKey = new TextEncoder().encode(jwtSecret);
         const { payload } = await jwtVerify(token, secretKey);
