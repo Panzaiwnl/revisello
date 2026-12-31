@@ -15,12 +15,13 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/auth-provider';
 import { useOrganization } from '@/app/organization-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ClientSocialAccountsTab } from '@/features/social-integrations/client-social-accounts-tab';
 import { ClientFormModal } from './client-form-modal';
 import {
   archiveClient,
@@ -30,15 +31,28 @@ import {
   type SaveClientPayload,
 } from './clients-api';
 
-type DetailTab = 'overview' | 'plans' | 'contents';
+type DetailTab = 'overview' | 'social' | 'plans' | 'contents';
 
 export function ClientDetailPage() {
   const { clientId } = useParams<{ clientId: string }>();
+  const [searchParams] = useSearchParams();
   const { accessToken } = useAuth();
   const { activeOrganization } = useOrganization();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<DetailTab>('overview');
+  const initialTab = (searchParams.get('tab') as DetailTab | null) ?? 'overview';
+  const [activeTab, setActiveTab] = useState<DetailTab>(
+    ['overview', 'social', 'plans', 'contents'].includes(initialTab) ? initialTab : 'overview',
+  );
+  const socialStatusParam = searchParams.get('social_status');
+  const callbackBanner: { status: 'connected' | 'error'; provider?: string; message?: string } | null =
+    socialStatusParam === 'connected' || socialStatusParam === 'error'
+      ? {
+          status: socialStatusParam as 'connected' | 'error',
+          provider: searchParams.get('social_provider') ?? undefined,
+          message: searchParams.get('social_message') ?? undefined,
+        }
+      : null;
   const [editOpen, setEditOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -244,6 +258,7 @@ export function ClientDetailPage() {
         {(
           [
             { id: 'overview', label: 'Visão Geral & Marca' },
+            { id: 'social', label: 'Redes Sociais' },
             { id: 'plans', label: `Planejamentos (${client.stats.contentPlans})` },
             { id: 'contents', label: `Conteúdos (${client.stats.contents})` },
           ] as const
@@ -262,6 +277,10 @@ export function ClientDetailPage() {
           </button>
         ))}
       </div>
+
+      {activeTab === 'social' && clientId && (
+        <ClientSocialAccountsTab clientId={clientId} callbackBanner={callbackBanner} />
+      )}
 
       {activeTab === 'overview' && (
         <div className="grid gap-6 lg:grid-cols-2">

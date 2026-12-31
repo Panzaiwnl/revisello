@@ -27,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ContentApprovalPanel } from '@/features/approvals/content-approval-panel';
+import { ContentPublishingPanel } from '@/features/publishing/content-publishing-panel';
 import {
   APPROVAL_STATUS_CLASSES,
   APPROVAL_STATUS_LABELS,
@@ -529,6 +530,14 @@ export function ContentDetailPage() {
               </div>
             </CardContent>
           </Card>
+
+          <ContentPublishingPanel
+            contentId={content.id}
+            clientId={content.client.id}
+            currentVersionId={content.currentVersionId}
+            currentVersionNumber={content.currentVersionNumber}
+            approvalStatus={content.approvalStatus}
+          />
 
           <Card>
             <CardHeader>

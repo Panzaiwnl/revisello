@@ -52,10 +52,65 @@ export const SocialPlatform = {
   FACEBOOK: 'FACEBOOK',
   LINKEDIN: 'LINKEDIN',
   TIKTOK: 'TIKTOK',
+  PINTEREST: 'PINTEREST',
+  THREADS: 'THREADS',
   YOUTUBE: 'YOUTUBE',
+  GOOGLE_BUSINESS_PROFILE: 'GOOGLE_BUSINESS_PROFILE',
+  X: 'X',
   OTHER: 'OTHER',
 } as const;
 export type SocialPlatform = (typeof SocialPlatform)[keyof typeof SocialPlatform];
+
+export const SocialProvider = {
+  INSTAGRAM: 'INSTAGRAM',
+  FACEBOOK: 'FACEBOOK',
+  LINKEDIN: 'LINKEDIN',
+  TIKTOK: 'TIKTOK',
+  PINTEREST: 'PINTEREST',
+  THREADS: 'THREADS',
+  YOUTUBE: 'YOUTUBE',
+  GOOGLE_BUSINESS_PROFILE: 'GOOGLE_BUSINESS_PROFILE',
+  X: 'X',
+} as const;
+export type SocialProvider = (typeof SocialProvider)[keyof typeof SocialProvider];
+
+export const SocialAccountType = {
+  INSTAGRAM_BUSINESS: 'INSTAGRAM_BUSINESS',
+  INSTAGRAM_CREATOR: 'INSTAGRAM_CREATOR',
+  FACEBOOK_PAGE: 'FACEBOOK_PAGE',
+  LINKEDIN_PERSON: 'LINKEDIN_PERSON',
+  LINKEDIN_ORGANIZATION: 'LINKEDIN_ORGANIZATION',
+} as const;
+export type SocialAccountType = (typeof SocialAccountType)[keyof typeof SocialAccountType];
+
+export const SocialAccountStatus = {
+  CONNECTED: 'CONNECTED',
+  EXPIRED: 'EXPIRED',
+  REVOKED: 'REVOKED',
+  ERROR: 'ERROR',
+  DISCONNECTED: 'DISCONNECTED',
+} as const;
+export type SocialAccountStatus = (typeof SocialAccountStatus)[keyof typeof SocialAccountStatus];
+
+export const SocialPublicationStatus = {
+  PENDING: 'PENDING',
+  SCHEDULED: 'SCHEDULED',
+  PROCESSING: 'PROCESSING',
+  PUBLISHED: 'PUBLISHED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type SocialPublicationStatus =
+  (typeof SocialPublicationStatus)[keyof typeof SocialPublicationStatus];
+
+export const PublicationAttemptStatus = {
+  STARTED: 'STARTED',
+  SUCCEEDED: 'SUCCEEDED',
+  FAILED: 'FAILED',
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+export type PublicationAttemptStatus =
+  (typeof PublicationAttemptStatus)[keyof typeof PublicationAttemptStatus];
 
 export const ApprovalStatus = {
   DRAFT: 'DRAFT',
@@ -71,7 +126,9 @@ export type ApprovalStatus = (typeof ApprovalStatus)[keyof typeof ApprovalStatus
 export const PublicationStatus = {
   UNSCHEDULED: 'UNSCHEDULED',
   SCHEDULED: 'SCHEDULED',
+  PROCESSING: 'PROCESSING',
   PUBLISHED: 'PUBLISHED',
+  FAILED: 'FAILED',
   CANCELLED: 'CANCELLED',
 } as const;
 export type PublicationStatus = (typeof PublicationStatus)[keyof typeof PublicationStatus];
@@ -128,6 +185,8 @@ export const NotificationType = {
   NEW_COMMENT: 'NEW_COMMENT',
   MEMBER_INVITED: 'MEMBER_INVITED',
   UPCOMING_DEADLINE: 'UPCOMING_DEADLINE',
+  PUBLICATION_PUBLISHED: 'PUBLICATION_PUBLISHED',
+  PUBLICATION_FAILED: 'PUBLICATION_FAILED',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

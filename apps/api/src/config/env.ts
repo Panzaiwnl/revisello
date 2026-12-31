@@ -19,6 +19,16 @@ export const envSchema = z.object({
   UPLOAD_MAX_VIDEO_BYTES: z.coerce.number().int().positive().default(150 * 1024 * 1024),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+  APP_WEB_URL: z.string().url().default('http://localhost:5173'),
+  API_PUBLIC_URL: z.string().url().default('http://localhost:3000'),
+  SOCIAL_TOKEN_ENCRYPTION_KEY: z.string().min(32).optional(),
+  PUBLISHING_CRON_SECRET: z.string().min(16).optional(),
+  META_APP_ID: z.string().min(1).optional(),
+  META_APP_SECRET: z.string().min(1).optional(),
+  META_GRAPH_API_VERSION: z.string().default('v21.0'),
+  LINKEDIN_CLIENT_ID: z.string().min(1).optional(),
+  LINKEDIN_CLIENT_SECRET: z.string().min(1).optional(),
+  LINKEDIN_API_VERSION: z.string().default('202501'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

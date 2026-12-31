@@ -22,6 +22,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { PortalModule } from './modules/portal/portal.module';
+import { PublishingModule } from './modules/publishing/publishing.module';
+import { SocialIntegrationsModule } from './modules/social-integrations/social-integrations.module';
 
 @Module({
   imports: [
@@ -54,6 +56,8 @@ import { PortalModule } from './modules/portal/portal.module';
     DashboardModule,
     NotificationsModule,
     ActivityLogsModule,
+    SocialIntegrationsModule,
+    PublishingModule,
   ],
   providers: [
     {

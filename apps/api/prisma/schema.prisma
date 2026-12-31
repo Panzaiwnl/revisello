@@ -60,8 +60,56 @@ enum SocialPlatform {
   FACEBOOK
   LINKEDIN
   TIKTOK
+  PINTEREST
+  THREADS
   YOUTUBE
+  GOOGLE_BUSINESS_PROFILE
+  X
   OTHER
+}
+
+enum SocialProvider {
+  INSTAGRAM
+  FACEBOOK
+  LINKEDIN
+  TIKTOK
+  PINTEREST
+  THREADS
+  YOUTUBE
+  GOOGLE_BUSINESS_PROFILE
+  X
+}
+
+enum SocialAccountType {
+  INSTAGRAM_BUSINESS
+  INSTAGRAM_CREATOR
+  FACEBOOK_PAGE
+  LINKEDIN_PERSON
+  LINKEDIN_ORGANIZATION
+}
+
+enum SocialAccountStatus {
+  CONNECTED
+  EXPIRED
+  REVOKED
+  ERROR
+  DISCONNECTED
+}
+
+enum SocialPublicationStatus {
+  PENDING
+  SCHEDULED
+  PROCESSING
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum PublicationAttemptStatus {
+  STARTED
+  SUCCEEDED
+  FAILED
+  RATE_LIMITED
 }
 
 enum ApprovalStatus {
@@ -77,7 +125,9 @@ enum ApprovalStatus {
 enum PublicationStatus {
   UNSCHEDULED
   SCHEDULED
+  PROCESSING
   PUBLISHED
+  FAILED
   CANCELLED
 }
 
@@ -125,6 +175,8 @@ enum NotificationType {
   NEW_COMMENT
   MEMBER_INVITED
   UPCOMING_DEADLINE
+  PUBLICATION_PUBLISHED
+  PUBLICATION_FAILED
 }
 
 enum SubscriptionStatus {
@@ -158,8 +210,11 @@ model Profile {
   approvalRequests   ApprovalRequest[]    @relation("ApprovalRequestedBy")
   approvalDecisions  ApprovalDecision[]   @relation("ApprovalDecidedBy")
   createdShareLinks  ShareLink[]          @relation("ShareLinkCreatedBy")
-  notifications      Notification[]       @relation("NotificationRecipient")
-  activityLogs       ActivityLog[]        @relation("ActivityActor")
+  notifications       Notification[]       @relation("NotificationRecipient")
+  activityLogs        ActivityLog[]        @relation("ActivityActor")
+  oauthStates         OAuthState[]         @relation("OAuthStateUser")
+  connectedAccounts   SocialAccount[]      @relation("SocialAccountConnectedBy")
+  createdPublications Publication[]        @relation("PublicationCreatedBy")
 }
 
 model Organization {
@@ -186,6 +241,11 @@ model Organization {
   notifications     Notification[]
   activityLogs      ActivityLog[]
   subscription      Subscription?
+  oauthStates       OAuthState[]
+  socialAccounts    SocialAccount[]
+  socialCredentials SocialCredential[]
+  publications      Publication[]
+  publicationAttempts PublicationAttempt[]
 }
 
 model OrganizationMember {
@@ -244,9 +304,12 @@ model Client {
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contentPlans ContentPlan[]
-  contents     Content[]
-  mediaAssets  MediaAsset[]
-  shareLinks   ShareLink[]
+  contents       Content[]
+  mediaAssets    MediaAsset[]
+  shareLinks     ShareLink[]
+  oauthStates    OAuthState[]
+  socialAccounts SocialAccount[]
+  publications   Publication[]
 
   @@index([organizationId, status])
   @@index([organizationId, name])
@@ -304,6 +367,7 @@ model Content {
   comments         Comment[]
   approvalRequests ApprovalRequest[]
   shareLinks       ShareLink[]
+  publications     Publication[]
 
   @@index([organizationId, clientId, approvalStatus])
   @@index([organizationId, scheduledAt])
@@ -332,6 +396,7 @@ model ContentVersion {
   comments          Comment[]
   approvalRequests  ApprovalRequest[]
   approvalDecisions ApprovalDecision[]
+  publications      Publication[]
 
   @@unique([contentId, versionNumber])
   @@index([organizationId, contentId])
@@ -539,4 +604,140 @@ model Subscription {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   plan         Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+}
+
+// =============================================================================
+// Integrações com Redes Sociais & Publicação (v2)
+// =============================================================================
+
+model OAuthState {
+  id                    String         @id @default(uuid()) @db.Uuid
+  organizationId        String         @db.Uuid
+  clientId              String         @db.Uuid
+  userId                String         @db.Uuid
+  provider              SocialProvider
+  stateHash             String         @unique
+  encryptedCodeVerifier String?
+  redirectPath          String?
+  expiresAt             DateTime
+  consumedAt            DateTime?
+  createdAt             DateTime       @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user         Profile      @relation("OAuthStateUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, clientId])
+  @@index([expiresAt])
+}
+
+model SocialAccount {
+  id                String              @id @default(uuid()) @db.Uuid
+  organizationId    String              @db.Uuid
+  clientId          String              @db.Uuid
+  provider          SocialProvider
+  accountType       SocialAccountType
+  externalAccountId String
+  username          String?
+  displayName       String
+  avatarUrl         String?
+  status            SocialAccountStatus @default(CONNECTED)
+  grantedScopes     String[]            @default([])
+  metadata          Json                @default("{}")
+  connectedById     String?             @db.Uuid
+  lastError         String?
+  disconnectedAt    DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy  Profile?          @relation("SocialAccountConnectedBy", fields: [connectedById], references: [id], onDelete: SetNull)
+  credential   SocialCredential?
+  publications Publication[]
+
+  @@unique([organizationId, clientId, provider, externalAccountId])
+  @@index([organizationId, clientId, status])
+  @@index([organizationId, provider])
+}
+
+model SocialCredential {
+  id                    String    @id @default(uuid()) @db.Uuid
+  organizationId        String    @db.Uuid
+  socialAccountId       String    @unique @db.Uuid
+  encryptedAccessToken  String
+  encryptedRefreshToken String?
+  tokenType             String?
+  expiresAt             DateTime?
+  refreshExpiresAt      DateTime?
+  lastRefreshedAt       DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, expiresAt])
+}
+
+model Publication {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  organizationId      String                  @db.Uuid
+  clientId            String                  @db.Uuid
+  contentId           String                  @db.Uuid
+  contentVersionId    String                  @db.Uuid
+  socialAccountId     String                  @db.Uuid
+  provider            SocialProvider
+  status              SocialPublicationStatus @default(PENDING)
+  scheduledAt         DateTime?
+  timezone            String                  @default("America/Sao_Paulo")
+  publishedAt         DateTime?
+  externalContainerId String?
+  externalPostId      String?
+  externalPostUrl     String?
+  attemptCount        Int                     @default(0)
+  maxAttempts         Int                     @default(5)
+  nextRetryAt         DateTime?
+  lockedAt            DateTime?
+  lockOwner           String?
+  lastErrorCode       String?
+  lastErrorMessage    String?
+  idempotencyKey      String                  @unique
+  createdById         String?                 @db.Uuid
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client         Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  content        Content              @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  contentVersion ContentVersion       @relation(fields: [contentVersionId], references: [id], onDelete: Cascade)
+  socialAccount  SocialAccount        @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  createdBy      Profile?             @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  attempts       PublicationAttempt[]
+
+  @@index([organizationId, contentId])
+  @@index([organizationId, clientId, status])
+  @@index([status, scheduledAt])
+  @@index([status, nextRetryAt])
+  @@index([socialAccountId, status])
+}
+
+model PublicationAttempt {
+  id               String                   @id @default(uuid()) @db.Uuid
+  organizationId   String                   @db.Uuid
+  publicationId    String                   @db.Uuid
+  attemptNumber    Int
+  status           PublicationAttemptStatus
+  httpStatus       Int?
+  errorCode        String?
+  errorMessage     String?
+  providerResponse Json?
+  startedAt        DateTime                 @default(now())
+  finishedAt       DateTime?
+  createdAt        DateTime                 @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  publication  Publication  @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, publicationId, createdAt])
 }

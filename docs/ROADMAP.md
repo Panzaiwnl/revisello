@@ -70,3 +70,45 @@
 - [x] Revisão de segurança (checklist multi-tenant, headers, rate limit, sanitização, RLS Supabase em `docs/PRODUCTION_CHECKLIST.md`).
 - [x] Revisão de performance (code-splitting com `React.lazy` no frontend, limpeza de warnings do Jest, índices compostos com `organizationId`).
 - [x] Documentação final de operação (`README.md`, `.env.example`, `docs/PRODUCTION_CHECKLIST.md`).
+
+---
+
+## Fase 8 — Especificação e Modelagem de Integrações Sociais (v2)
+**Objetivo:** Documentar APIs oficiais, requisitos de aprovação/segurança e modelar entidades de contas sociais e publicações.
+- [ ] Criar `docs/SOCIAL_INTEGRATIONS.md` com permissões OAuth, limites, requisitos de App Review e setup Meta/LinkedIn.
+- [ ] Estender `packages/shared` com enums (`SocialProvider`, `SocialAccountStatus`, `SocialAccountType`, `SocialPublicationStatus`, `PublicationAttemptStatus`) e regras de validação por plataforma.
+- [ ] Adicionar entidades `OAuthState`, `SocialAccount`, `SocialCredential`, `Publication` e `PublicationAttempt` em `apps/api/prisma/schema.prisma` + RLS em `docs/supabase/setup.sql`.
+
+---
+
+## Fase 9 — Fundação OAuth 2.0 e Arquitetura de Provedores (v2)
+**Objetivo:** Criar módulo `social-integrations` com Adapter/Strategy Pattern, criptografia AES-256-GCM e callbacks seguros.
+- [ ] Implementar `TokenCryptoService` (AES-256-GCM) e `OAuthStateService` (state hash + PKCE + uso único).
+- [ ] Implementar interface `SocialProviderAdapter`, `SocialProviderRegistry` e `SocialAccountsService` (multi-tenant + RBAC).
+- [ ] Implementar controllers de autorização OAuth, callback seguro, seleção de contas, reconexão e desconexão.
+
+---
+
+## Fase 10 — Provedores Oficiais: Instagram, Facebook e LinkedIn (v2)
+**Objetivo:** Implementar os adapters oficiais respeitando validações de mídia e URLs assinadas do Supabase Storage.
+- [ ] `InstagramProvider` (contas Business/Creator, imagem, carrossel, Reels, Stories, polling de container e consulta de limite).
+- [ ] `FacebookProvider` (Páginas, Page Access Token, texto, imagem, múltiplas imagens e vídeo).
+- [ ] `LinkedInProvider` (perfis pessoais e páginas empresariais, texto, imagem, vídeo e documentos).
+
+---
+
+## Fase 11 — Motor de Publicação e Agendamento Confiável (v2)
+**Objetivo:** Publicação imediata e agendada vinculada estritamente à versão aprovada, com lock atômico e retries no PostgreSQL.
+- [ ] Implementar `PublishingService` (validação de versão aprovada, múltiplas contas independentes, cancelamento e histórico).
+- [ ] Implementar `PublishingProcessorService` (`FOR UPDATE SKIP LOCKED`, backoff exponencial, rate limits, recuperação de locks e reconciliação).
+- [ ] Implementar endpoint interno protegido por `PUBLISHING_CRON_SECRET` para Supabase Cron / Vercel Cron.
+
+---
+
+## Fase 12 — Interface, Calendário e Validação Final (v2)
+**Objetivo:** Experiência completa no frontend e cobertura de testes de segurança, OAuth e publicação.
+- [ ] Aba **Redes Sociais** nos detalhes do cliente (conectar, selecionar conta/página, status, reconectar, desconectar).
+- [ ] Painel de publicação imediata, agendamento e histórico/tentativas nos detalhes do conteúdo aprovado.
+- [ ] Diferenciação visual no Calendário Editorial (aprovado, agendado, processando, publicado e falha).
+- [ ] Suíte de testes completa (OAuth, multi-tenant, criptografia, provedores com mocks, agendamento, duplicidade, rate limit e versão aprovada).
+- [ ] Expansão futura (mediante aprovação): TikTok, Pinterest, Threads, YouTube, Google Business Profile e X.

@@ -3,6 +3,7 @@ import {
   ContentType,
   hasMinimumRole,
   MemberRole,
+  PublicationStatus,
   SocialPlatform,
 } from '@revisello/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,6 +32,8 @@ import {
   APPROVAL_STATUS_LABELS,
   CONTENT_TYPE_LABELS,
   PLATFORM_LABELS,
+  PUBLICATION_STATUS_CLASSES,
+  PUBLICATION_STATUS_LABELS,
 } from './content-labels';
 import {
   createContent,
@@ -426,16 +429,30 @@ export function CalendarPage() {
                   </div>
 
                   <div className="space-y-1">
-                    {dayItems.map((item) => (
-                      <Link
-                        key={item.id}
-                        to={`/app/contents/${item.id}`}
-                        className={`block truncate rounded border px-1.5 py-1 text-xs font-medium transition-opacity hover:opacity-80 ${APPROVAL_STATUS_CLASSES[item.approvalStatus]}`}
-                        title={`${item.title} — ${item.client.name}`}
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
+                    {dayItems.map((item) => {
+                      const pubHighlight =
+                        item.publicationStatus === PublicationStatus.FAILED ||
+                        item.publicationStatus === PublicationStatus.PUBLISHED ||
+                        item.publicationStatus === PublicationStatus.PROCESSING ||
+                        item.publicationStatus === PublicationStatus.SCHEDULED;
+                      const cardClasses = pubHighlight
+                        ? PUBLICATION_STATUS_CLASSES[item.publicationStatus]
+                        : APPROVAL_STATUS_CLASSES[item.approvalStatus];
+                      const statusLabel = pubHighlight
+                        ? PUBLICATION_STATUS_LABELS[item.publicationStatus]
+                        : APPROVAL_STATUS_LABELS[item.approvalStatus];
+
+                      return (
+                        <Link
+                          key={item.id}
+                          to={`/app/contents/${item.id}`}
+                          className={`block truncate rounded border px-1.5 py-1 text-xs font-medium transition-opacity hover:opacity-80 ${cardClasses}`}
+                          title={`${item.title} — ${item.client.name} (${statusLabel})`}
+                        >
+                          {item.title}
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -470,9 +487,16 @@ export function CalendarPage() {
                           : ' • Sem data prevista'}
                       </p>
                     </div>
-                    <Badge className={APPROVAL_STATUS_CLASSES[item.approvalStatus]}>
-                      {APPROVAL_STATUS_LABELS[item.approvalStatus]}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge className={APPROVAL_STATUS_CLASSES[item.approvalStatus]}>
+                        {APPROVAL_STATUS_LABELS[item.approvalStatus]}
+                      </Badge>
+                      {item.publicationStatus !== PublicationStatus.UNSCHEDULED && (
+                        <Badge className={PUBLICATION_STATUS_CLASSES[item.publicationStatus]}>
+                          {PUBLICATION_STATUS_LABELS[item.publicationStatus]}
+                        </Badge>
+                      )}
+                    </div>
                   </Link>
                 ))}
               </div>
