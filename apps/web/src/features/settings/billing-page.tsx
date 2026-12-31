@@ -3,8 +3,9 @@ import { Check, CreditCard } from 'lucide-react';
 import { useAuth } from '@/app/auth-provider';
 import { useOrganization } from '@/app/organization-provider';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { apiRequest } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 interface PlanRecord {
   id: string;
@@ -39,21 +40,34 @@ function formatPrice(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '/mês';
 }
 
-function UsageBar({ label, current, max, formatValue }: { label: string; current: number; max: number; formatValue?: (v: number) => string }) {
+function UsageBar({
+  label,
+  current,
+  max,
+  formatValue,
+}: {
+  label: string;
+  current: number;
+  max: number;
+  formatValue?: (v: number) => string;
+}) {
   const pct = Math.min(100, Math.round((current / Math.max(1, max)) * 100));
   const fmt = formatValue ?? ((v: number) => String(v));
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground">
+        <span className="font-medium text-foreground">{label}</span>
+        <span className="text-muted-foreground tabular-figures">
           {fmt(current)} / {fmt(max)} ({pct}%)
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-muted">
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className={`h-full rounded-full transition-all ${pct >= 90 ? 'bg-destructive' : 'bg-primary'}`}
+          className={cn(
+            'h-full rounded-full transition-all duration-200',
+            pct >= 90 ? 'bg-destructive' : 'bg-primary',
+          )}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -85,68 +99,107 @@ export function BillingPage() {
   const sub = subscriptionQuery.data;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Planos e Assinatura</h1>
+    <div className="mx-auto max-w-5xl space-y-8">
+      <header className="space-y-1.5 border-b border-border pb-6">
+        <p className="editorial-eyebrow">Administração</p>
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">
+          Assinatura e consumo
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Acompanhe o consumo do seu plano atual. Os limites são validados automaticamente no
-          backend.
+          Acompanhe o plano ativo e a utilização de recursos do estúdio.
         </p>
-      </div>
+      </header>
 
-      {sub && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
+      {subscriptionQuery.isLoading ? (
+        <Skeleton className="h-36 w-full rounded-lg" />
+      ) : sub ? (
+        <section className="rounded-lg border border-border bg-card p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-primary" />
-                Plano Atual: {sub.plan.name}
-              </CardTitle>
-              <CardDescription>{sub.plan.description}</CardDescription>
+                <span className="editorial-eyebrow">Plano ativo</span>
+              </div>
+              <h2 className="font-display text-xl font-semibold text-foreground">
+                {sub.plan.name}
+              </h2>
+              {sub.plan.description && (
+                <p className="text-xs text-muted-foreground">{sub.plan.description}</p>
+              )}
             </div>
-            <Badge>{sub.status}</Badge>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-3">
-            <UsageBar label="Clientes ativos" current={sub.usage.clients} max={sub.plan.maxClients} />
-            <UsageBar label="Membros da equipe" current={sub.usage.members} max={sub.plan.maxMembers} />
+            <Badge variant="success">{sub.status}</Badge>
+          </div>
+
+          <div className="mt-5 grid gap-6 sm:grid-cols-3">
+            <UsageBar
+              label="Clientes ativos"
+              current={sub.usage.clients}
+              max={sub.plan.maxClients}
+            />
+            <UsageBar
+              label="Membros da equipe"
+              current={sub.usage.members}
+              max={sub.plan.maxMembers}
+            />
             <UsageBar
               label="Armazenamento"
               current={sub.usage.storageUsedBytes}
               max={sub.plan.maxStorageBytes}
               formatValue={formatStorage}
             />
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        </section>
+      ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {plansQuery.data?.map((plan) => {
-          const isCurrent = sub?.plan.code === plan.code;
-          return (
-            <Card key={plan.id} className={isCurrent ? 'border-primary ring-1 ring-primary' : ''}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">{plan.name}</CardTitle>
-                  {isCurrent && <Badge>Atual</Badge>}
+      <section className="space-y-4">
+        <p className="editorial-eyebrow">Planos disponíveis</p>
+        <div className="grid gap-5 md:grid-cols-3">
+          {plansQuery.data?.map((plan) => {
+            const isCurrent = sub?.plan.code === plan.code;
+            return (
+              <article
+                key={plan.id}
+                className={cn(
+                  'flex flex-col justify-between rounded-lg border bg-card p-6',
+                  isCurrent ? 'border-primary ring-1 ring-primary' : 'border-border',
+                )}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-base font-semibold text-foreground">
+                      {plan.name}
+                    </h3>
+                    {isCurrent && <Badge variant="default">Atual</Badge>}
+                  </div>
+                  <p className="font-display text-2xl font-bold text-foreground tabular-figures">
+                    {formatPrice(plan.priceMonthlyCents)}
+                  </p>
+                  {plan.description && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {plan.description}
+                    </p>
+                  )}
                 </div>
-                <p className="text-2xl font-bold">{formatPrice(plan.priceMonthlyCents)}</p>
-                <CardDescription>{plan.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs text-muted-foreground">
-                <p className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-primary" /> Até {plan.maxClients} clientes ativos
-                </p>
-                <p className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-primary" /> Até {plan.maxMembers} membros na equipe
-                </p>
-                <p className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-primary" /> {formatStorage(plan.maxStorageBytes)} de armazenamento
-                </p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+
+                <ul className="mt-6 space-y-2.5 border-t border-border pt-4 text-xs text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    Até {plan.maxClients} clientes ativos
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    Até {plan.maxMembers} membros na equipe
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    {formatStorage(plan.maxStorageBytes)} de armazenamento
+                  </li>
+                </ul>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

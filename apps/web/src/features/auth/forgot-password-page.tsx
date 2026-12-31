@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -42,15 +43,27 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
+      eyebrow="Recuperação de acesso"
       title="Recuperar senha"
-      subtitle="Informe seu e-mail para receber as instruções de redefinição."
+      subtitle="Informe seu e-mail cadastrado para receber o link de redefinição."
     >
       {sent ? (
-        <div className="space-y-4 text-center">
-          <div className="rounded-md border border-primary/30 bg-accent p-4 text-sm text-accent-foreground">
-            Se existir uma conta com esse e-mail, enviamos um link para redefinir sua senha.
+        <div className="space-y-5">
+          <div className="space-y-2 rounded-lg border border-success/35 bg-success/10 p-5">
+            <div className="flex items-center gap-2 text-success">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span className="font-display text-sm font-semibold">Instruções enviadas</span>
+            </div>
+            <p className="text-sm leading-relaxed text-foreground/85">
+              Se existir uma conta associada a esse e-mail, enviamos um link para redefinir sua
+              senha.
+            </p>
           </div>
-          <Link to="/login" className="inline-block text-sm font-medium text-primary hover:underline">
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground underline decoration-primary/60 underline-offset-4 hover:text-primary"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
             Voltar para o login
           </Link>
         </div>
@@ -59,35 +72,38 @@ export function ForgotPasswordPage() {
           {serverError && (
             <div
               role="alert"
-              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="rounded-md border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               {serverError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div className="space-y-1.5">
-              <Label htmlFor="email">E-mail</Label>
+              <Label htmlFor="email">E-mail profissional</Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="voce@agencia.com.br"
+                placeholder="voce@estudio.com.br"
                 {...register('email')}
               />
               {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
             </div>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? 'Enviando...' : 'Enviar link de recuperação'}
             </Button>
           </form>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <div className="border-t border-border pt-6 text-sm text-muted-foreground">
             Lembrou a senha?{' '}
-            <Link to="/login" className="font-medium text-primary hover:underline">
+            <Link
+              to="/login"
+              className="font-semibold text-foreground underline decoration-primary/60 underline-offset-4 transition-colors hover:text-primary"
+            >
               Voltar para o login
             </Link>
-          </p>
+          </div>
         </>
       )}
     </AuthLayout>

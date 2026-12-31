@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/app/auth-provider';
 import { OrganizationProvider, useOrganization } from '@/app/organization-provider';
 import { ThemeProvider } from '@/app/theme-provider';
+import { Wordmark } from '@/components/brand/wordmark';
 import { AppShell } from '@/components/layout/app-shell';
 
 const LoginPage = lazy(() =>
@@ -69,8 +70,9 @@ const queryClient = new QueryClient({
 
 function PageLoader() {
   return (
-    <div className="flex min-h-[240px] items-center justify-center text-sm text-muted-foreground">
-      Carregando...
+    <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 text-xs text-muted-foreground">
+      <Wordmark size="sm" />
+      <span>Carregando...</span>
     </div>
   );
 }
@@ -80,8 +82,9 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        Carregando sessão...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background text-xs text-muted-foreground">
+        <Wordmark size="md" />
+        <span>Carregando sessão...</span>
       </div>
     );
   }
@@ -99,8 +102,9 @@ function RequireOrganization({ children }: { children: ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-        Carregando organização...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background text-xs text-muted-foreground">
+        <Wordmark size="md" />
+        <span>Carregando organização...</span>
       </div>
     );
   }

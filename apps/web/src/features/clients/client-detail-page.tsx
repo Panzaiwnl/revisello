@@ -1,12 +1,16 @@
-import { ClientStatus, hasMinimumRole, MemberRole } from '@revisello/shared';
+import {
+  ApprovalStatus,
+  ClientStatus,
+  ContentType,
+  hasMinimumRole,
+  MemberRole,
+  SocialPlatform,
+} from '@revisello/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
   ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  FileText,
-  FolderOpen,
+  ArrowUpRight,
   Globe,
   Mail,
   Palette,
@@ -20,8 +24,15 @@ import { useAuth } from '@/app/auth-provider';
 import { useOrganization } from '@/app/organization-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  APPROVAL_STATUS_CLASSES,
+  APPROVAL_STATUS_LABELS,
+  CONTENT_TYPE_LABELS,
+  PLATFORM_LABELS,
+} from '@/features/contents/content-labels';
 import { ClientSocialAccountsTab } from '@/features/social-integrations/client-social-accounts-tab';
+import { cn } from '@/lib/utils';
 import { ClientFormModal } from './client-form-modal';
 import {
   archiveClient,
@@ -32,6 +43,13 @@ import {
 } from './clients-api';
 
 type DetailTab = 'overview' | 'social' | 'plans' | 'contents';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CL';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
 
 export function ClientDetailPage() {
   const { clientId } = useParams<{ clientId: string }>();
@@ -45,10 +63,14 @@ export function ClientDetailPage() {
     ['overview', 'social', 'plans', 'contents'].includes(initialTab) ? initialTab : 'overview',
   );
   const socialStatusParam = searchParams.get('social_status');
-  const callbackBanner: { status: 'connected' | 'error'; provider?: string; message?: string } | null =
+  const callbackBanner: {
+    status: 'connected' | 'error';
+    provider?: string;
+    message?: string;
+  } | null =
     socialStatusParam === 'connected' || socialStatusParam === 'error'
       ? {
-          status: socialStatusParam as 'connected' | 'error',
+          status: socialStatusParam,
           provider: searchParams.get('social_provider') ?? undefined,
           message: searchParams.get('social_message') ?? undefined,
         }
@@ -114,16 +136,28 @@ export function ClientDetailPage() {
   });
 
   if (clientQuery.isLoading) {
-    return <p className="text-sm text-muted-foreground">Carregando dados do cliente...</p>;
+    return (
+      <div className="mx-auto max-w-[1200px] space-y-6">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
   }
 
   if (clientQuery.isError || !clientQuery.data) {
     return (
-      <div className="space-y-4">
-        <Link to="/app/clients" className="inline-flex items-center gap-1.5 text-sm text-primary">
-          <ArrowLeft className="h-4 w-4" /> Voltar para clientes
+      <div className="mx-auto max-w-[1200px] space-y-4">
+        <Link
+          to="/app/clients"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Voltar para clientes
         </Link>
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/35 bg-destructive/10 p-4 text-sm text-destructive"
+        >
           Cliente não encontrado ou sem permissão de acesso.
         </div>
       </div>
@@ -131,134 +165,139 @@ export function ClientDetailPage() {
   }
 
   const client = clientQuery.data;
-  const primaryColor = client.brandIdentity?.primaryColor || '#4F46E5';
-  const secondaryColor = client.brandIdentity?.secondaryColor || '#0EA5E9';
+  const primaryColor = client.brandIdentity?.primaryColor || '#B94C37';
+  const secondaryColor = client.brandIdentity?.secondaryColor || '#71836A';
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-[1200px] space-y-8">
       <Link
         to="/app/clients"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft className="h-3.5 w-3.5" />
         Voltar para clientes
       </Link>
 
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          {client.logoUrl ? (
-            <img
-              src={client.logoUrl}
-              alt={client.name}
-              className="h-14 w-14 rounded-xl border object-cover"
-            />
-          ) : (
-            <div
-              className="flex h-14 w-14 items-center justify-center rounded-xl text-lg font-bold text-white"
-              style={{ backgroundColor: primaryColor }}
-            >
-              {client.name.slice(0, 2).toUpperCase()}
+      {/* Cabeçalho Dossiê da Marca */}
+      <header className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex h-1.5 w-full">
+          <div className="flex-1" style={{ backgroundColor: primaryColor }} />
+          <div className="w-1/4" style={{ backgroundColor: secondaryColor }} />
+        </div>
+
+        <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            {client.logoUrl ? (
+              <img
+                src={client.logoUrl}
+                alt={client.name}
+                className="h-16 w-16 rounded-md border border-border object-cover"
+              />
+            ) : (
+              <div
+                className="flex h-16 w-16 items-center justify-center rounded-md font-display text-xl font-bold text-[#FAF8F4]"
+                style={{ backgroundColor: primaryColor }}
+              >
+                {getInitials(client.name)}
+              </div>
+            )}
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                  {client.name}
+                </h1>
+                <Badge variant={client.status === ClientStatus.ACTIVE ? 'success' : 'secondary'}>
+                  {client.status === ClientStatus.ACTIVE ? 'Ativo' : 'Arquivado'}
+                </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {[client.companyName, client.segment].filter(Boolean).join(' · ') ||
+                  'Sem empresa ou segmento informado'}
+              </p>
             </div>
-          )}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{client.name}</h1>
-              <Badge variant={client.status === ClientStatus.ACTIVE ? 'default' : 'secondary'}>
-                {client.status === ClientStatus.ACTIVE ? 'Ativo' : 'Arquivado'}
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {[client.companyName, client.segment].filter(Boolean).join(' • ') ||
-                'Sem empresa ou segmento informado'}
-            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canEdit && (
+              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-3.5 w-3.5" />
+                Editar
+              </Button>
+            )}
+            {canArchive &&
+              (client.status === ClientStatus.ACTIVE ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={archiveMutation.isPending}
+                  onClick={() => archiveMutation.mutate()}
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  Arquivar
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={restoreMutation.isPending}
+                  onClick={() => restoreMutation.mutate()}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restaurar
+                </Button>
+              ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {canEdit && (
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Pencil className="h-4 w-4" />
-              Editar
-            </Button>
-          )}
-          {canArchive &&
-            (client.status === ClientStatus.ACTIVE ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={archiveMutation.isPending}
-                onClick={() => archiveMutation.mutate()}
-              >
-                <Archive className="h-4 w-4" />
-                Arquivar
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={restoreMutation.isPending}
-                onClick={() => restoreMutation.mutate()}
-              >
-                <RotateCcw className="h-4 w-4" />
-                Restaurar
-              </Button>
-            ))}
+        {/* Faixa de indicadores integrada ao dossiê */}
+        <div className="grid grid-cols-2 divide-y divide-border border-t border-border bg-surface-subtle sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="px-6 py-4">
+            <p className="editorial-eyebrow">Planejamentos</p>
+            <p className="mt-1 font-display text-2xl font-semibold text-foreground tabular-figures">
+              {client.stats.contentPlans}
+            </p>
+          </div>
+          <div className="px-6 py-4">
+            <p className="editorial-eyebrow">Conteúdos</p>
+            <p className="mt-1 font-display text-2xl font-semibold text-foreground tabular-figures">
+              {client.stats.contents}
+            </p>
+          </div>
+          <div className="px-6 py-4">
+            <p className="editorial-eyebrow">Aguardando aprovação</p>
+            <p
+              className={cn(
+                'mt-1 font-display text-2xl font-semibold tabular-figures',
+                client.stats.pendingApprovals > 0 ? 'text-primary' : 'text-foreground',
+              )}
+            >
+              {client.stats.pendingApprovals}
+            </p>
+          </div>
+          <div className="px-6 py-4">
+            <p className="editorial-eyebrow">Arquivos</p>
+            <p className="mt-1 font-display text-2xl font-semibold text-foreground tabular-figures">
+              {client.stats.mediaAssets}
+            </p>
+          </div>
         </div>
-      </div>
+      </header>
 
       {actionError && (
         <div
           role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-md border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {actionError}
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Planejamentos</p>
-              <p className="text-2xl font-semibold">{client.stats.contentPlans}</p>
-            </div>
-            <Calendar className="h-5 w-5 text-primary" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Conteúdos</p>
-              <p className="text-2xl font-semibold">{client.stats.contents}</p>
-            </div>
-            <FileText className="h-5 w-5 text-primary" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Aguardando aprovação</p>
-              <p className="text-2xl font-semibold">{client.stats.pendingApprovals}</p>
-            </div>
-            <CheckCircle2 className="h-5 w-5 text-primary" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Arquivos</p>
-              <p className="text-2xl font-semibold">{client.stats.mediaAssets}</p>
-            </div>
-            <FolderOpen className="h-5 w-5 text-primary" />
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="flex gap-2 border-b">
+      {/* Abas editoriais */}
+      <div className="flex flex-wrap gap-1 border-b border-border">
         {(
           [
-            { id: 'overview', label: 'Visão Geral & Marca' },
-            { id: 'social', label: 'Redes Sociais' },
+            { id: 'overview', label: 'Visão geral & Marca' },
+            { id: 'social', label: 'Redes sociais' },
             { id: 'plans', label: `Planejamentos (${client.stats.contentPlans})` },
             { id: 'contents', label: `Conteúdos (${client.stats.contents})` },
           ] as const
@@ -267,11 +306,12 @@ export function ClientDetailPage() {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+            className={cn(
+              'border-b-2 px-4 py-2.5 text-sm font-medium transition-colors duration-150',
               activeTab === tab.id
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
           >
             {tab.label}
           </button>
@@ -283,142 +323,163 @@ export function ClientDetailPage() {
       )}
 
       {activeTab === 'overview' && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Contato e Redes Sociais</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Mail className="h-4 w-4" />
-                <span>{client.email || 'E-mail não informado'}</span>
+        <div className="grid gap-8 lg:grid-cols-2">
+          <section className="space-y-4">
+            <div className="border-b border-border pb-2.5">
+              <p className="editorial-eyebrow">Relacionamento</p>
+              <h2 className="mt-0.5 font-display text-base font-semibold text-foreground">
+                Contato e canais
+              </h2>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center gap-2.5 text-muted-foreground">
+                <Mail className="h-4 w-4 shrink-0" />
+                <span className="text-foreground">{client.email || 'E-mail não informado'}</span>
               </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Phone className="h-4 w-4" />
-                <span>{client.phone || 'Telefone não informado'}</span>
+              <div className="flex items-center gap-2.5 text-muted-foreground">
+                <Phone className="h-4 w-4 shrink-0" />
+                <span className="text-foreground">{client.phone || 'Telefone não informado'}</span>
               </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Globe className="h-4 w-4" />
-                <span>{client.socialLinks?.website || 'Website não informado'}</span>
+              <div className="flex items-center gap-2.5 text-muted-foreground">
+                <Globe className="h-4 w-4 shrink-0" />
+                <span className="text-foreground">
+                  {client.socialLinks?.website || 'Website não informado'}
+                </span>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-2">
-                {client.socialLinks?.instagram && (
-                  <Badge variant="outline">Instagram: {client.socialLinks.instagram}</Badge>
-                )}
-                {client.socialLinks?.tiktok && (
-                  <Badge variant="outline">TikTok: {client.socialLinks.tiktok}</Badge>
-                )}
-                {client.socialLinks?.linkedin && (
-                  <Badge variant="outline">LinkedIn: {client.socialLinks.linkedin}</Badge>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+              {(client.socialLinks?.instagram ||
+                client.socialLinks?.tiktok ||
+                client.socialLinks?.linkedin) && (
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {client.socialLinks?.instagram && (
+                    <Badge variant="outline">Instagram · {client.socialLinks.instagram}</Badge>
+                  )}
+                  {client.socialLinks?.tiktok && (
+                    <Badge variant="outline">TikTok · {client.socialLinks.tiktok}</Badge>
+                  )}
+                  {client.socialLinks?.linkedin && (
+                    <Badge variant="outline">LinkedIn · {client.socialLinks.linkedin}</Badge>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Palette className="h-4 w-4 text-primary" />
-                Identidade Visual e Observações
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
+          <section className="space-y-4 lg:border-l lg:border-border lg:pl-8">
+            <div className="flex items-center justify-between border-b border-border pb-2.5">
+              <div>
+                <p className="editorial-eyebrow">Direção de arte</p>
+                <h2 className="mt-0.5 font-display text-base font-semibold text-foreground">
+                  Identidade visual e diretrizes
+                </h2>
+              </div>
+              <Palette className="h-4 w-4 text-primary" />
+            </div>
+
+            <div className="space-y-4 text-sm">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2.5 rounded-md border border-border bg-card px-3 py-2">
                   <span
-                    className="h-6 w-6 rounded-md border"
+                    className="h-5 w-5 rounded-sm border border-border"
                     style={{ backgroundColor: primaryColor }}
                   />
-                  <span className="font-mono text-xs">{primaryColor}</span>
+                  <span className="font-mono text-xs text-foreground">{primaryColor}</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5 rounded-md border border-border bg-card px-3 py-2">
                   <span
-                    className="h-6 w-6 rounded-md border"
+                    className="h-5 w-5 rounded-sm border border-border"
                     style={{ backgroundColor: secondaryColor }}
                   />
-                  <span className="font-mono text-xs">{secondaryColor}</span>
+                  <span className="font-mono text-xs text-foreground">{secondaryColor}</span>
                 </div>
               </div>
 
               {client.brandIdentity?.fonts && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Tipografia</p>
-                  <p>{client.brandIdentity.fonts}</p>
+                  <p className="editorial-eyebrow">Tipografia</p>
+                  <p className="mt-1 text-foreground">{client.brandIdentity.fonts}</p>
                 </div>
               )}
 
               {client.brandIdentity?.guidelines && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Diretrizes</p>
-                  <p>{client.brandIdentity.guidelines}</p>
+                  <p className="editorial-eyebrow">Diretrizes</p>
+                  <p className="mt-1 leading-relaxed text-foreground">
+                    {client.brandIdentity.guidelines}
+                  </p>
                 </div>
               )}
 
               <div>
-                <p className="text-xs font-medium text-muted-foreground">Observações internas</p>
-                <p className="whitespace-pre-line text-muted-foreground">
+                <p className="editorial-eyebrow">Observações internas</p>
+                <p className="mt-1 whitespace-pre-line leading-relaxed text-muted-foreground">
                   {client.notes || 'Nenhuma observação cadastrada.'}
                 </p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       )}
 
       {activeTab === 'plans' && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Planejamentos Editoriais</CardTitle>
-            <CardDescription>Planejamentos cadastrados para este cliente.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {client.contentPlans.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nenhum planejamento criado para este cliente ainda.
-              </p>
-            ) : (
-              <div className="divide-y">
-                {client.contentPlans.map((plan) => (
-                  <div key={plan.id} className="flex items-center justify-between py-3 text-sm">
-                    <span className="font-medium">{plan.title}</span>
-                    <Badge variant="outline">{plan.status}</Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <section className="space-y-3">
+          {client.contentPlans.length === 0 ? (
+            <p className="py-6 text-sm text-muted-foreground">
+              Nenhum planejamento editorial criado para este cliente ainda.
+            </p>
+          ) : (
+            <div className="divide-y divide-border rounded-lg border border-border bg-card">
+              {client.contentPlans.map((plan) => (
+                <div key={plan.id} className="flex items-center justify-between px-5 py-3.5 text-sm">
+                  <span className="font-medium text-foreground">{plan.title}</span>
+                  <Badge variant="outline">{plan.status}</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {activeTab === 'contents' && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Conteúdos Recentes</CardTitle>
-            <CardDescription>Últimos conteúdos vinculados a este cliente.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {client.contents.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nenhum conteúdo criado para este cliente ainda.
-              </p>
-            ) : (
-              <div className="divide-y">
-                {client.contents.map((content) => (
-                  <div key={content.id} className="flex items-center justify-between py-3 text-sm">
-                    <div>
-                      <p className="font-medium">{content.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {content.platform} • {content.type}
-                      </p>
-                    </div>
-                    <Badge variant="outline">{content.approvalStatus}</Badge>
+        <section className="space-y-3">
+          {client.contents.length === 0 ? (
+            <p className="py-6 text-sm text-muted-foreground">
+              Nenhum conteúdo criado para este cliente ainda.
+            </p>
+          ) : (
+            <div className="divide-y divide-border rounded-lg border border-border bg-card">
+              {client.contents.map((content) => (
+                <Link
+                  key={content.id}
+                  to={`/app/contents/${content.id}`}
+                  className="group flex items-center justify-between gap-4 px-5 py-3.5 text-sm transition-colors hover:bg-surface-subtle"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground group-hover:text-primary">
+                      {content.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {PLATFORM_LABELS[content.platform as SocialPlatform] ?? content.platform} ·{' '}
+                      {CONTENT_TYPE_LABELS[content.type as ContentType] ?? content.type}
+                    </p>
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <Badge
+                      className={
+                        APPROVAL_STATUS_CLASSES[content.approvalStatus as ApprovalStatus] ?? ''
+                      }
+                    >
+                      {APPROVAL_STATUS_LABELS[content.approvalStatus as ApprovalStatus] ??
+                        content.approvalStatus}
+                    </Badge>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       <ClientFormModal

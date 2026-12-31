@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
@@ -53,16 +54,26 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
+      eyebrow="Novo estúdio"
       title="Criar conta no Revisello"
-      subtitle="Comece a organizar clientes, calendários e aprovações em minutos."
+      subtitle="Organize clientes, calendários editoriais e aprovações em um único ambiente."
     >
       {needsConfirmation ? (
-        <div className="space-y-4 text-center">
-          <div className="rounded-md border border-primary/30 bg-accent p-4 text-sm text-accent-foreground">
-            Enviamos um link de confirmação para o seu e-mail. Confirme seu cadastro para acessar a
-            plataforma.
+        <div className="space-y-5">
+          <div className="space-y-2 rounded-lg border border-success/35 bg-success/10 p-5">
+            <div className="flex items-center gap-2 text-success">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span className="font-display text-sm font-semibold">Confirme seu e-mail</span>
+            </div>
+            <p className="text-sm leading-relaxed text-foreground/85">
+              Enviamos um link de confirmação para o seu endereço. Assim que confirmar, você poderá
+              acessar seu estúdio.
+            </p>
           </div>
-          <Link to="/login" className="inline-block text-sm font-medium text-primary hover:underline">
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground underline decoration-primary/60 underline-offset-4 hover:text-primary"
+          >
             Voltar para o login
           </Link>
         </div>
@@ -71,7 +82,7 @@ export function RegisterPage() {
           {serverError && (
             <div
               role="alert"
-              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="rounded-md border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               {serverError}
             </div>
@@ -91,56 +102,62 @@ export function RegisterPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="email">E-mail</Label>
+              <Label htmlFor="email">E-mail profissional</Label>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
-                placeholder="voce@agencia.com.br"
+                placeholder="voce@estudio.com.br"
                 {...register('email')}
               />
               {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Senha</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="Mínimo de 8 caracteres"
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="text-xs text-destructive">{errors.password.message}</p>
-              )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Senha</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Mín. 8 caracteres"
+                  {...register('password')}
+                />
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="confirmPassword">Confirmar senha</Label>
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Repita a senha"
+                  {...register('confirmPassword')}
+                />
+                {errors.confirmPassword && (
+                  <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+                )}
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="confirmPassword">Confirmar senha</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                placeholder="Repita a senha"
-                {...register('confirmPassword')}
-              />
-              {errors.confirmPassword && (
-                <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
-              )}
-            </div>
-
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Criando conta...' : 'Criar conta'}
+            <Button type="submit" size="lg" className="mt-1 w-full" disabled={isSubmitting}>
+              <span>{isSubmitting ? 'Criando conta...' : 'Criar conta'}</span>
+              {!isSubmitting && <ArrowRight className="h-4 w-4" />}
             </Button>
           </form>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <div className="border-t border-border pt-6 text-sm text-muted-foreground">
             Já possui conta?{' '}
-            <Link to="/login" className="font-medium text-primary hover:underline">
+            <Link
+              to="/login"
+              className="font-semibold text-foreground underline decoration-primary/60 underline-offset-4 transition-colors hover:text-primary"
+            >
               Entrar
             </Link>
-          </p>
+          </div>
         </>
       )}
     </AuthLayout>

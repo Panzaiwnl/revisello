@@ -1,14 +1,24 @@
 import { ClientStatus, hasMinimumRole, MemberRole } from '@revisello/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, Calendar, FileText, Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowUpRight,
+  Briefcase,
+  LayoutGrid,
+  List,
+  Pencil,
+  Plus,
+  Search,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/app/auth-provider';
 import { useOrganization } from '@/app/organization-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { listContents } from '@/features/contents/contents-api';
+import { cn } from '@/lib/utils';
 import { ClientFormModal } from './client-form-modal';
 import {
   createClient,
@@ -18,6 +28,15 @@ import {
   type SaveClientPayload,
 } from './clients-api';
 
+type ClientsViewMode = 'grid' | 'list';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CL';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
+
 export function ClientsPage() {
   const { accessToken } = useAuth();
   const { activeOrganization } = useOrganization();
@@ -25,6 +44,7 @@ export function ClientsPage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<ClientStatus | 'ALL'>(ClientStatus.ACTIVE);
+  const [viewMode, setViewMode] = useState<ClientsViewMode>('grid');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -43,6 +63,36 @@ export function ClientsPage() {
         { accessToken: accessToken!, organizationId: orgId! },
       ),
   });
+
+  // Dados reais de conteúdos para compor indicadores operacionais por cliente
+  const contentsQuery = useQuery({
+    queryKey: ['org', orgId, 'clients-operational-counts'],
+    enabled: Boolean(accessToken && orgId),
+    queryFn: () =>
+      listContents({ limit: 100 }, { accessToken: accessToken!, organizationId: orgId! }),
+  });
+
+  const operationalByClient = useMemo(() => {
+    const map = new Map<string, { pendingContents: number; pendingApprovals: number }>();
+    for (const item of contentsQuery.data?.data ?? []) {
+      const current = map.get(item.clientId) ?? { pendingContents: 0, pendingApprovals: 0 };
+      if (
+        item.approvalStatus === 'DRAFT' ||
+        item.approvalStatus === 'IN_PRODUCTION' ||
+        item.approvalStatus === 'INTERNAL_REVIEW'
+      ) {
+        current.pendingContents += 1;
+      }
+      if (
+        item.approvalStatus === 'AWAITING_APPROVAL' ||
+        item.approvalStatus === 'CHANGES_REQUESTED'
+      ) {
+        current.pendingApprovals += 1;
+      }
+      map.set(item.clientId, current);
+    }
+    return map;
+  }, [contentsQuery.data?.data]);
 
   const saveMutation = useMutation({
     mutationFn: (payload: SaveClientPayload) => {
@@ -77,12 +127,16 @@ export function ClientsPage() {
   const clients = clientsQuery.data?.data ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
+    <div className="mx-auto max-w-[1320px] space-y-8">
+      {/* Cabeçalho Editorial */}
+      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <p className="editorial-eyebrow">Portfólio do estúdio</p>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">
+            Clientes
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Gerencie contas, identidades visuais e áreas dedicadas de aprovação.
+            Identidades de marca, ritmos de entrega e aprovações organizadas por conta.
           </p>
         </div>
 
@@ -92,150 +146,351 @@ export function ClientsPage() {
             Novo cliente
           </Button>
         )}
-      </div>
+      </header>
 
+      {/* Barra de busca, filtro de status e alternância Grade / Lista */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por nome, empresa ou segmento..."
-            className="pl-9"
+            placeholder="Buscar por marca, empresa ou segmento..."
+            className="h-9 pl-9 text-xs"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-lg border bg-card p-1">
-          {(
-            [
-              { value: ClientStatus.ACTIVE, label: 'Ativos' },
-              { value: ClientStatus.ARCHIVED, label: 'Arquivados' },
-              { value: 'ALL', label: 'Todos' },
-            ] as const
-          ).map((tab) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-md border border-border bg-surface-subtle p-0.5">
+            {(
+              [
+                { value: ClientStatus.ACTIVE, label: 'Ativos' },
+                { value: ClientStatus.ARCHIVED, label: 'Arquivados' },
+                { value: 'ALL', label: 'Todos' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setStatusFilter(tab.value)}
+                className={cn(
+                  'rounded-sm px-3 py-1 text-xs font-medium transition-colors duration-150',
+                  statusFilter === tab.value
+                    ? 'bg-card text-foreground shadow-editorial-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="flex items-center gap-0.5 rounded-md border border-border bg-surface-subtle p-0.5"
+            role="group"
+            aria-label="Modo de visualização"
+          >
             <button
-              key={tab.value}
               type="button"
-              onClick={() => setStatusFilter(tab.value)}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                statusFilter === tab.value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              onClick={() => setViewMode('grid')}
+              aria-label="Visualização em portfólio"
+              aria-pressed={viewMode === 'grid'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors duration-150',
+                viewMode === 'grid'
+                  ? 'bg-card text-foreground shadow-editorial-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
             >
-              {tab.label}
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Portfólio</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-label="Visualização em lista"
+              aria-pressed={viewMode === 'list'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors duration-150',
+                viewMode === 'list'
+                  ? 'bg-card text-foreground shadow-editorial-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Lista</span>
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* Estados de carregamento, erro, vazio e conteúdo */}
       {clientsQuery.isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((item) => (
-            <div key={item} className="h-44 animate-pulse rounded-lg border bg-muted/40" />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="space-y-3 rounded-lg border border-border bg-card p-5">
+              <Skeleton className="h-14 w-14 rounded-md" />
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-3.5 w-1/2" />
+              <Skeleton className="mt-4 h-10 w-full" />
+            </div>
           ))}
         </div>
       ) : clientsQuery.isError ? (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-          Não foi possível carregar a lista de clientes.
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          Não foi possível carregar o portfólio de clientes.
         </div>
       ) : clients.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <Briefcase className="h-10 w-10 text-muted-foreground/60" />
-            <h2 className="mt-3 text-base font-medium">Nenhum cliente encontrado</h2>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              {search
-                ? 'Tente ajustar o termo de busca ou o filtro de status.'
-                : 'Cadastre seu primeiro cliente para organizar planejamentos, conteúdos e aprovações.'}
-            </p>
-            {canManageClients && !search && (
-              <Button className="mt-4" onClick={openCreateModal}>
-                <Plus className="h-4 w-4" />
-                Cadastrar primeiro cliente
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-surface-subtle/60 px-6 py-16 text-center">
+          <Briefcase className="h-8 w-8 text-muted-foreground/70" />
+          <h2 className="mt-3 font-display text-lg font-semibold text-foreground">
+            Nenhum cliente encontrado
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            {search
+              ? 'Ajuste o termo de busca ou altere o filtro de status.'
+              : 'Cadastre a primeira marca para organizar calendários, mídias e aprovações.'}
+          </p>
+          {canManageClients && !search && (
+            <Button className="mt-5" onClick={openCreateModal}>
+              <Plus className="h-4 w-4" />
+              Cadastrar primeiro cliente
+            </Button>
+          )}
+        </div>
+      ) : viewMode === 'grid' ? (
+        /* Visualização em Portfólio Criativo */
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {clients.map((client) => {
-            const accentColor = client.brandIdentity?.primaryColor || '#4F46E5';
-            const initials = client.name.slice(0, 2).toUpperCase();
+            const brandColor = client.brandIdentity?.primaryColor || '#B94C37';
+            const secondaryColor = client.brandIdentity?.secondaryColor;
+            const initials = getInitials(client.name);
+            const ops = operationalByClient.get(client.id) ?? {
+              pendingContents: 0,
+              pendingApprovals: 0,
+            };
 
             return (
-              <Card
+              <article
                 key={client.id}
-                className="flex flex-col justify-between transition-shadow hover:shadow-md"
+                className="group flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card transition-colors duration-200 ease-editorial hover:border-foreground/30"
               >
-                <CardContent className="space-y-4 p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      {client.logoUrl ? (
-                        <img
-                          src={client.logoUrl}
-                          alt={client.name}
-                          className="h-10 w-10 rounded-lg border object-cover"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white"
-                          style={{ backgroundColor: accentColor }}
-                        >
-                          {initials}
+                {/* Faixa sutil de assinatura cromática da marca */}
+                <div className="flex h-1.5 w-full">
+                  <div className="flex-1" style={{ backgroundColor: brandColor }} />
+                  {secondaryColor && (
+                    <div className="w-1/4" style={{ backgroundColor: secondaryColor }} />
+                  )}
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <Link
+                        to={`/app/clients/${client.id}`}
+                        className="flex min-w-0 items-center gap-3.5"
+                      >
+                        {client.logoUrl ? (
+                          <img
+                            src={client.logoUrl}
+                            alt={client.name}
+                            loading="lazy"
+                            className="h-12 w-12 shrink-0 rounded-md border border-border object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-border/60 font-display text-sm font-bold tracking-tight text-[#FAF8F4]"
+                            style={{ backgroundColor: brandColor }}
+                          >
+                            {initials}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <h2 className="truncate font-display text-base font-semibold text-foreground transition-colors group-hover:text-primary">
+                            {client.name}
+                          </h2>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {client.segment || client.companyName || 'Segmento não informado'}
+                          </p>
                         </div>
-                      )}
-                      <div className="min-w-0">
-                        <Link
-                          to={`/app/clients/${client.id}`}
-                          className="block truncate font-semibold hover:text-primary"
-                        >
-                          {client.name}
-                        </Link>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {client.companyName || client.segment || 'Sem segmento informado'}
-                        </p>
-                      </div>
+                      </Link>
+
+                      <Badge
+                        variant={client.status === ClientStatus.ACTIVE ? 'success' : 'secondary'}
+                        className="shrink-0"
+                      >
+                        {client.status === ClientStatus.ACTIVE ? 'Ativo' : 'Arquivado'}
+                      </Badge>
                     </div>
 
-                    <Badge variant={client.status === ClientStatus.ACTIVE ? 'default' : 'secondary'}>
-                      {client.status === ClientStatus.ACTIVE ? 'Ativo' : 'Arquivado'}
-                    </Badge>
+                    {client.companyName && client.segment && (
+                      <p className="truncate text-xs text-muted-foreground">{client.companyName}</p>
+                    )}
+
+                    {/* Indicadores operacionais da conta */}
+                    <div className="grid grid-cols-3 divide-x divide-border border-y border-border py-3 text-center">
+                      <div className="px-2">
+                        <p className="font-display text-lg font-semibold text-foreground tabular-figures">
+                          {ops.pendingContents}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">Pendentes</p>
+                      </div>
+                      <div className="px-2">
+                        <p
+                          className={cn(
+                            'font-display text-lg font-semibold tabular-figures',
+                            ops.pendingApprovals > 0 ? 'text-primary' : 'text-foreground',
+                          )}
+                        >
+                          {ops.pendingApprovals}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">Aprovações</p>
+                      </div>
+                      <div className="px-2">
+                        <p className="font-display text-lg font-semibold text-foreground tabular-figures">
+                          {client._count?.contents ?? 0}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">Total peças</p>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {client._count?.contentPlans ?? 0} planej.
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <FileText className="h-3.5 w-3.5" />
-                      {client._count?.contents ?? 0} conteúdos
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t pt-3">
+                  <div className="mt-4 flex items-center justify-between">
                     <Link
                       to={`/app/clients/${client.id}`}
-                      className="text-xs font-medium text-primary hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-foreground transition-colors hover:text-primary"
                     >
-                      Abrir área do cliente →
+                      Abrir dossiê
+                      <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
+
                     {canManageClients && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 px-2 text-xs"
+                        className="h-7 px-2 text-xs text-muted-foreground"
                         onClick={() => openEditModal(client)}
                       >
+                        <Pencil className="h-3 w-3" />
                         Editar
                       </Button>
                     )}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </article>
             );
           })}
+        </div>
+      ) : (
+        /* Visualização em Lista Compacta */
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border bg-surface-subtle text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <th className="px-4 py-3">Cliente</th>
+                <th className="px-4 py-3">Segmento</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Pendentes</th>
+                <th className="px-4 py-3 text-right">Aprovações</th>
+                <th className="px-4 py-3 text-right">Peças</th>
+                <th className="px-4 py-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {clients.map((client) => {
+                const brandColor = client.brandIdentity?.primaryColor || '#B94C37';
+                const ops = operationalByClient.get(client.id) ?? {
+                  pendingContents: 0,
+                  pendingApprovals: 0,
+                };
+                return (
+                  <tr
+                    key={client.id}
+                    className="transition-colors duration-150 hover:bg-surface-subtle/70"
+                  >
+                    <td className="px-4 py-3">
+                      <Link
+                        to={`/app/clients/${client.id}`}
+                        className="flex items-center gap-3 font-medium text-foreground hover:text-primary"
+                      >
+                        {client.logoUrl ? (
+                          <img
+                            src={client.logoUrl}
+                            alt={client.name}
+                            loading="lazy"
+                            className="h-8 w-8 shrink-0 rounded-sm border border-border object-cover"
+                          />
+                        ) : (
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm font-display text-[11px] font-bold text-[#FAF8F4]"
+                            style={{ backgroundColor: brandColor }}
+                          >
+                            {getInitials(client.name)}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate font-display text-sm font-semibold">
+                            {client.name}
+                          </p>
+                          {client.companyName && (
+                            <p className="truncate text-xs text-muted-foreground">
+                              {client.companyName}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {client.segment || '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge
+                        variant={client.status === ClientStatus.ACTIVE ? 'success' : 'secondary'}
+                      >
+                        {client.status === ClientStatus.ACTIVE ? 'Ativo' : 'Arquivado'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right font-display text-sm font-semibold tabular-figures">
+                      {ops.pendingContents}
+                    </td>
+                    <td
+                      className={cn(
+                        'px-4 py-3 text-right font-display text-sm font-semibold tabular-figures',
+                        ops.pendingApprovals > 0 ? 'text-primary' : 'text-foreground',
+                      )}
+                    >
+                      {ops.pendingApprovals}
+                    </td>
+                    <td className="px-4 py-3 text-right font-display text-sm text-muted-foreground tabular-figures">
+                      {client._count?.contents ?? 0}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <Link to={`/app/clients/${client.id}`}>
+                          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                            Abrir
+                          </Button>
+                        </Link>
+                        {canManageClients && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs text-muted-foreground"
+                            onClick={() => openEditModal(client)}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

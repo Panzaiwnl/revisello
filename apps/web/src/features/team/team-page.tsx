@@ -9,9 +9,9 @@ import { useAuth } from '@/app/auth-provider';
 import { useOrganization } from '@/app/organization-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { apiRequest } from '@/lib/api-client';
 
 interface MemberItem {
@@ -49,6 +49,13 @@ const inviteSchema = z.object({
 });
 
 type InviteFormValues = z.infer<typeof inviteSchema>;
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'EQ';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
 
 export function TeamPage() {
   const { accessToken, profile } = useAuth();
@@ -171,201 +178,213 @@ export function TeamPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Equipe</h1>
+    <div className="mx-auto max-w-4xl space-y-8">
+      <header className="space-y-1.5 border-b border-border pb-6">
+        <p className="editorial-eyebrow">Administração</p>
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">
+          Equipe
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Gerencie membros, papéis de acesso e convites de{' '}
+          Membros, papéis de acesso e convites de{' '}
           <span className="font-medium text-foreground">{activeOrganization?.name}</span>.
         </p>
-      </div>
+      </header>
 
       {feedbackError && (
         <div
           role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-md border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {feedbackError}
         </div>
       )}
 
       {canManageTeam && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <UserPlus className="h-4 w-4 text-primary" />
-              Convidar novo membro
-            </CardTitle>
-            <CardDescription>
-              Gere um link de convite seguro e compartilhe com o profissional da sua equipe.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <form
-              onSubmit={handleSubmit((values) => createInviteMutation.mutate(values))}
-              className="grid gap-4 sm:grid-cols-[1fr_200px_auto] sm:items-end"
-              noValidate
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-email">E-mail do profissional</Label>
-                <Input
-                  id="invite-email"
-                  type="email"
-                  placeholder="socialmedia@agencia.com.br"
-                  {...register('email')}
-                />
-                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-              </div>
+        <section className="space-y-4 rounded-lg border border-border bg-card p-6">
+          <div className="flex items-center gap-2 border-b border-border pb-3">
+            <UserPlus className="h-4 w-4 text-primary" />
+            <h2 className="font-display text-base font-semibold text-foreground">
+              Convidar membro
+            </h2>
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-role">Papel</Label>
-                <select
-                  id="invite-role"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  {...register('role')}
-                >
-                  {Object.values(MemberRole)
-                    .filter((role) => role !== MemberRole.OWNER || activeOrganization?.role === MemberRole.OWNER)
-                    .map((role) => (
-                      <option key={role} value={role}>
-                        {ROLE_LABELS[role]}
-                      </option>
-                    ))}
-                </select>
-              </div>
+          <form
+            onSubmit={handleSubmit((values) => createInviteMutation.mutate(values))}
+            className="grid gap-4 sm:grid-cols-[1fr_190px_auto] sm:items-end"
+            noValidate
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="invite-email">E-mail do profissional</Label>
+              <Input
+                id="invite-email"
+                type="email"
+                placeholder="nome@estudio.com.br"
+                {...register('email')}
+              />
+              {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+            </div>
 
-              <Button type="submit" disabled={createInviteMutation.isPending}>
-                {createInviteMutation.isPending ? 'Gerando...' : 'Gerar convite'}
+            <div className="space-y-1.5">
+              <Label htmlFor="invite-role">Papel</Label>
+              <select
+                id="invite-role"
+                className="flex h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                {...register('role')}
+              >
+                {Object.values(MemberRole)
+                  .filter(
+                    (role) =>
+                      role !== MemberRole.OWNER || activeOrganization?.role === MemberRole.OWNER,
+                  )
+                  .map((role) => (
+                    <option key={role} value={role}>
+                      {ROLE_LABELS[role]}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <Button type="submit" className="h-10" disabled={createInviteMutation.isPending}>
+              {createInviteMutation.isPending ? 'Gerando...' : 'Gerar convite'}
+            </Button>
+          </form>
+
+          {generatedInviteUrl && (
+            <div className="flex flex-col gap-3 rounded-md border border-primary/30 bg-primary/[0.05] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground">
+                  Link de convite gerado (exibido uma única vez):
+                </p>
+                <p className="truncate font-mono text-xs text-muted-foreground">
+                  {generatedInviteUrl}
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => void handleCopyInvite()}>
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? 'Copiado' : 'Copiar link'}
               </Button>
-            </form>
-
-            {generatedInviteUrl && (
-              <div className="flex flex-col gap-2 rounded-md border border-primary/30 bg-accent p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-accent-foreground">
-                    Link de convite gerado (exibido apenas uma vez):
-                  </p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    {generatedInviteUrl}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => void handleCopyInvite()}>
-                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copiado' : 'Copiar link'}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+          )}
+        </section>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Membros ativos</CardTitle>
-          <CardDescription>
-            {membersQuery.data?.length ?? 0} membro(s) com acesso a esta organização.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {membersQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Carregando membros...</p>
-          ) : (
-            <div className="divide-y">
-              {membersQuery.data?.map((member) => {
-                const isSelf = member.profile.id === profile?.id;
-                return (
-                  <div
-                    key={member.id}
-                    className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
+      {/* Membros ativos */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between border-b border-border pb-2.5">
+          <h2 className="font-display text-base font-semibold text-foreground">Membros ativos</h2>
+          <span className="text-xs text-muted-foreground tabular-figures">
+            {membersQuery.data?.length ?? 0} membro(s)
+          </span>
+        </div>
+
+        {membersQuery.isLoading ? (
+          <div className="space-y-2.5">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        ) : (
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">
+            {membersQuery.data?.map((member) => {
+              const isSelf = member.profile.id === profile?.id;
+              return (
+                <div
+                  key={member.id}
+                  className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle font-display text-xs font-semibold text-foreground">
+                      {getInitials(member.profile.fullName)}
+                    </span>
                     <div>
-                      <p className="text-sm font-medium">
-                        {member.profile.fullName}{' '}
+                      <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+                        <span>{member.profile.fullName}</span>
                         {isSelf && <Badge variant="secondary">Você</Badge>}
                       </p>
                       <p className="text-xs text-muted-foreground">{member.profile.email}</p>
                     </div>
-
-                    <div className="flex items-center gap-2">
-                      {canManageTeam ? (
-                        <select
-                          aria-label={`Papel de ${member.profile.fullName}`}
-                          value={member.role}
-                          onChange={(event) =>
-                            updateRoleMutation.mutate({
-                              memberId: member.id,
-                              role: event.target.value as MemberRole,
-                            })
-                          }
-                          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-                        >
-                          {Object.values(MemberRole).map((role) => (
-                            <option key={role} value={role}>
-                              {ROLE_LABELS[role]}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <Badge>{ROLE_LABELS[member.role]}</Badge>
-                      )}
-
-                      {canManageTeam && !isSelf && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remover ${member.profile.fullName}`}
-                          onClick={() => removeMemberMutation.mutate(member.id)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      )}
-                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
-      {canManageTeam && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Convites enviados</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {invitationsQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">Carregando convites...</p>
-            ) : !invitationsQuery.data?.length ? (
-              <p className="text-sm text-muted-foreground">Nenhum convite enviado ainda.</p>
-            ) : (
-              <div className="divide-y">
-                {invitationsQuery.data.map((invite) => (
-                  <div
-                    key={invite.id}
-                    className="flex items-center justify-between gap-3 py-3 text-sm"
-                  >
-                    <div>
-                      <p className="font-medium">{invite.email}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {ROLE_LABELS[invite.role]} • Status: {invite.status}
-                      </p>
-                    </div>
-                    {invite.status === 'PENDING' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => revokeInviteMutation.mutate(invite.id)}
+                  <div className="flex items-center gap-2">
+                    {canManageTeam ? (
+                      <select
+                        aria-label={`Papel de ${member.profile.fullName}`}
+                        value={member.role}
+                        onChange={(event) =>
+                          updateRoleMutation.mutate({
+                            memberId: member.id,
+                            role: event.target.value as MemberRole,
+                          })
+                        }
+                        className="h-8 rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground"
                       >
-                        Revogar
+                        {Object.values(MemberRole).map((role) => (
+                          <option key={role} value={role}>
+                            {ROLE_LABELS[role]}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Badge variant="outline">{ROLE_LABELS[member.role]}</Badge>
+                    )}
+
+                    {canManageTeam && !isSelf && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Remover ${member.profile.fullName}`}
+                        onClick={() => removeMemberMutation.mutate(member.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {canManageTeam && (
+        <section className="space-y-3">
+          <div className="border-b border-border pb-2.5">
+            <h2 className="font-display text-base font-semibold text-foreground">
+              Convites enviados
+            </h2>
+          </div>
+
+          {invitationsQuery.isLoading ? (
+            <Skeleton className="h-14 w-full" />
+          ) : !invitationsQuery.data?.length ? (
+            <p className="py-3 text-sm text-muted-foreground">Nenhum convite pendente.</p>
+          ) : (
+            <div className="divide-y divide-border rounded-lg border border-border bg-card">
+              {invitationsQuery.data.map((invite) => (
+                <div
+                  key={invite.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">{invite.email}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {ROLE_LABELS[invite.role]} · {invite.status}
+                    </p>
+                  </div>
+                  {invite.status === 'PENDING' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => revokeInviteMutation.mutate(invite.id)}
+                    >
+                      Revogar
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

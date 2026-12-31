@@ -20,10 +20,13 @@ export function AcceptInvitePage() {
     }
 
     setStatus('submitting');
-    apiRequest<{ organization: { id: string } }>(`/invitations/${encodeURIComponent(token)}/accept`, {
-      method: 'POST',
-      accessToken,
-    })
+    apiRequest<{ organization: { id: string } }>(
+      `/invitations/${encodeURIComponent(token)}/accept`,
+      {
+        method: 'POST',
+        accessToken,
+      },
+    )
       .then(async (res) => {
         await refreshMe();
         selectOrganization(res.organization.id);
@@ -38,32 +41,43 @@ export function AcceptInvitePage() {
   }, [accessToken, isLoading, navigate, refreshMe, selectOrganization, status, token]);
 
   return (
-    <AuthLayout title="Convite para Organização" subtitle="Valide seu acesso à equipe no Revisello.">
+    <AuthLayout
+      eyebrow="Convite de equipe"
+      title="Convite para Organização"
+      subtitle="Valide seu acesso para colaborar neste estúdio no Revisello."
+    >
       {!accessToken && !isLoading ? (
-        <div className="space-y-4 text-center">
-          <p className="text-sm text-muted-foreground">
+        <div className="space-y-5">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Entre ou crie uma conta com o e-mail convidado para aceitar este convite.
           </p>
-          <div className="flex justify-center gap-3">
-            <Link to="/login">
-              <Button>Entrar</Button>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/login" className="flex-1">
+              <Button size="lg" className="w-full">
+                Entrar
+              </Button>
             </Link>
-            <Link to="/register">
-              <Button variant="outline">Criar conta</Button>
+            <Link to="/register" className="flex-1">
+              <Button size="lg" variant="outline" className="w-full">
+                Criar conta
+              </Button>
             </Link>
           </div>
         </div>
       ) : status === 'error' ? (
-        <div className="space-y-4 text-center">
-          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+        <div className="space-y-5">
+          <div className="rounded-md border border-destructive/35 bg-destructive/10 p-4 text-sm text-destructive">
             {errorMessage}
           </div>
-          <Link to="/app/dashboard" className="text-sm font-medium text-primary hover:underline">
-            Ir para o painel
+          <Link
+            to="/app/dashboard"
+            className="inline-block text-sm font-semibold text-foreground underline decoration-primary/60 underline-offset-4 hover:text-primary"
+          >
+            Ir para a visão geral
           </Link>
         </div>
       ) : (
-        <p className="text-center text-sm text-muted-foreground">Aceitando convite...</p>
+        <p className="text-sm text-muted-foreground">Validando e aceitando seu convite...</p>
       )}
     </AuthLayout>
   );
