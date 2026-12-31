@@ -55,6 +55,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isConfigured: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signUp: (fullName: string, email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -131,6 +132,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchMe]);
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabaseAuthClient) {
+      throw new Error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY para autenticar.');
+    }
+    const { error } = await supabaseAuthClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/app/dashboard`,
+      },
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }, []);
+
   const signUp = useCallback(async (fullName: string, email: string, password: string) => {
     if (!supabaseAuthClient) {
       throw new Error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY para criar conta.');
@@ -188,12 +204,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       isConfigured,
       signIn,
+      signInWithGoogle,
       signUp,
       resetPassword,
       signOut,
       refreshMe,
     }),
-    [session, me, isLoading, isConfigured, signIn, signUp, resetPassword, signOut, refreshMe],
+    [session, me, isLoading, isConfigured, signIn, signInWithGoogle, signUp, resetPassword, signOut, refreshMe],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
