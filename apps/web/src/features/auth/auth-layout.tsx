@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useTheme } from '@/app/theme-provider';
 import editorialStudioImg from '@/assets/editorial-studio-auth.jpg';
 import { Wordmark } from '@/components/brand/wordmark';
@@ -98,7 +99,14 @@ export function AuthLayout({
 
         <footer className="flex items-center justify-between border-t border-border/70 pt-5 text-xs text-muted-foreground">
           <span>revisello.</span>
-          <span>Gestão criativa &amp; aprovação editorial</span>
+          <nav aria-label="Páginas legais" className="flex gap-4">
+            <Link to="/privacy" className="transition-colors hover:text-foreground">
+              Privacidade
+            </Link>
+            <Link to="/data-deletion" className="transition-colors hover:text-foreground">
+              Exclusão de dados
+            </Link>
+          </nav>
         </footer>
       </div>
     </div>

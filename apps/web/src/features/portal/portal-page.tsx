@@ -576,6 +576,17 @@ export function PortalPage() {
               />
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Sua decisão é registrada com nome, data, endereço IP e navegador.{' '}
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-foreground"
+            >
+              Política de Privacidade
+            </a>
+          </p>
         </section>
 
         {/* Materiais para aprovação */}

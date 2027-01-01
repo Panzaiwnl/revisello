@@ -79,7 +79,10 @@ O enum `SocialProvider` e o `SocialProviderRegistry` já contemplam expansão se
    - Para disponibilizar comercialmente para clientes externos (**Modo Live**):
      - Conclua a **Verificação Empresarial (Business Verification)** no Meta Business Suite (CNPJ/documentação legal + verificação de domínio).
      - Submeta o **App Review** para `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_business_basic` e `instagram_business_content_publish`, anexando descrição do caso de uso e **screencast** demonstrando o fluxo completo de login OAuth, seleção da conta e publicação no Revisello.
-     - Publique Política de Privacidade e URL de Exclusão de Dados públicas no domínio da Revisello.
+     - Informe no painel as páginas públicas do Revisello (configure antes `VITE_PRIVACY_EMAIL` no projeto web; sem ele, as páginas não mostram um canal de contato):
+       - Política de Privacidade: `https://revisello.vercel.app/privacy`
+       - Instruções de exclusão de dados: `https://revisello.vercel.app/data-deletion`
+     - Os pedidos de exclusão recebidos por e-mail são atendidos manualmente; não há exclusão automática de conta, cliente ou organização.
 
 ### 2.2. Portal LinkedIn Developers
 1. Acesse https://developer.linkedin.com/ e crie um App associado à Company Page da Revisello (um Super Admin da página precisa aprovar a vinculação).

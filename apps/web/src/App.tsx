@@ -25,6 +25,12 @@ const AcceptInvitePage = lazy(() =>
 const PortalPage = lazy(() =>
   import('@/features/portal/portal-page').then((m) => ({ default: m.PortalPage })),
 );
+const PrivacyPage = lazy(() =>
+  import('@/features/legal/privacy-page').then((m) => ({ default: m.PrivacyPage })),
+);
+const DataDeletionPage = lazy(() =>
+  import('@/features/legal/data-deletion-page').then((m) => ({ default: m.DataDeletionPage })),
+);
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })),
 );
@@ -130,6 +136,8 @@ export function App() {
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/invite/:token" element={<AcceptInvitePage />} />
                   <Route path="/p/:token" element={<PortalPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/data-deletion" element={<DataDeletionPage />} />
 
                   <Route
                     path="/onboarding"
