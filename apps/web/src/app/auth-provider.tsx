@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -79,6 +80,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Supabase reports the same session through both the call result and the auth listener, so
+  // simultaneous loads for one token share a single request.
+  const pendingLoad = useRef<{ token: string; request: Promise<void> } | null>(null);
+  const loadMe = useCallback(
+    (token: string): Promise<void> => {
+      if (pendingLoad.current?.token === token) return pendingLoad.current.request;
+      const request = fetchMe(token).finally(() => {
+        if (pendingLoad.current?.request === request) pendingLoad.current = null;
+      });
+      pendingLoad.current = { token, request };
+      return request;
+    },
+    [fetchMe],
+  );
+
   useEffect(() => {
     if (!supabaseAuthClient) {
       setIsLoading(false);
@@ -93,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         setSession(data.session);
         if (data.session?.access_token) {
-          await fetchMe(data.session.access_token);
+          await loadMe(data.session.access_token);
         }
         setIsLoading(false);
       })
@@ -104,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: listener } = supabaseAuthClient.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (nextSession?.access_token) {
-        void fetchMe(nextSession.access_token);
+        void loadMe(nextSession.access_token);
       } else {
         setMe(null);
       }
@@ -114,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, [fetchMe]);
+  }, [loadMe]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabaseAuthClient) {
@@ -128,9 +144,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(error.message);
     }
     if (data.session?.access_token) {
-      await fetchMe(data.session.access_token);
+      await loadMe(data.session.access_token);
     }
-  }, [fetchMe]);
+  }, [loadMe]);
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabaseAuthClient) {
@@ -162,11 +178,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(error.message);
     }
     if (data.session?.access_token) {
-      await fetchMe(data.session.access_token);
+      await loadMe(data.session.access_token);
       return { needsConfirmation: false };
     }
     return { needsConfirmation: true };
-  }, [fetchMe]);
+  }, [loadMe]);
 
   const resetPassword = useCallback(async (email: string) => {
     if (!supabaseAuthClient) {
