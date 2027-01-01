@@ -148,8 +148,9 @@ export class InstagramProvider implements SocialProviderAdapter {
       }>;
     }>(url.toString());
 
+    const pages = data.data ?? [];
     const accounts: AvailableSocialAccount[] = [];
-    for (const page of data.data ?? []) {
+    for (const page of pages) {
       const ig = page.instagram_business_account;
       if (!ig?.id) {
         continue;
@@ -165,7 +166,55 @@ export class InstagramProvider implements SocialProviderAdapter {
       });
     }
 
+    if (accounts.length === 0) {
+      throw await this.buildNoAccountsError(accessToken, pages.length);
+    }
+
     return accounts;
+  }
+
+  /**
+   * Explains why Meta returned no Instagram account. Meta reuses the previous authorization when
+   * reconnecting, so every message points to "Editar configurações".
+   */
+  private async buildNoAccountsError(
+    accessToken: string,
+    pageCount: number,
+  ): Promise<SocialProviderError> {
+    if (await this.hasMissingPermissions(accessToken)) {
+      return new SocialProviderError(
+        'Faltou liberar permissões na tela da Meta. Conecte de novo, clique em "Editar configurações" e mantenha todas ativas.',
+        { code: 'INSTAGRAM_PERMISSIONS_MISSING' },
+      );
+    }
+    if (pageCount === 0) {
+      return new SocialProviderError(
+        'Nenhuma Página do Facebook foi liberada. Crie uma Página, vincule o Instagram profissional a ela e conecte de novo em "Editar configurações".',
+        { code: 'INSTAGRAM_NO_PAGES' },
+      );
+    }
+    return new SocialProviderError(
+      'A Página liberada não tem um Instagram profissional vinculado. Vincule a conta à Página e conecte de novo em "Editar configurações".',
+      { code: 'INSTAGRAM_NOT_LINKED_TO_PAGE' },
+    );
+  }
+
+  private async hasMissingPermissions(accessToken: string): Promise<boolean> {
+    const url = new URL(`${this.graphBaseUrl}/me/permissions`);
+    url.searchParams.set('access_token', accessToken);
+    try {
+      const { data } = await this.requestJson<{
+        data?: Array<{ permission: string; status: string }>;
+      }>(url.toString());
+      if (!data) return false;
+      const granted = new Set(
+        data.filter((item) => item.status === 'granted').map((item) => item.permission),
+      );
+      return INSTAGRAM_SCOPES.some((scope) => !granted.has(scope));
+    } catch {
+      // Only refines the error message; the connection has already failed at this point.
+      return false;
+    }
   }
 
   validateContent(params: {
