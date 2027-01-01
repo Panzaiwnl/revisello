@@ -8,6 +8,23 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ClientRecord, SaveClientPayload } from './clients-api';
 
+const DEFAULT_PRIMARY_COLOR = '#B94C37';
+const DEFAULT_SECONDARY_COLOR = '#71836A';
+
+/** Returns the color as `#rrggbb`, or null when the text is not a hex color. */
+function normalizeHexColor(value: string | undefined): string | null {
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value?.trim() ?? '')?.[1];
+  if (!hex) return null;
+  return `#${hex.length === 3 ? hex.replace(/./g, '$&$&') : hex}`;
+}
+
+const brandColorSchema = z
+  .string()
+  .optional()
+  .refine((value) => !value?.trim() || normalizeHexColor(value) !== null, {
+    message: 'Use um código como #B94C37.',
+  });
+
 const clientFormSchema = z.object({
   name: z.string().min(2, 'Informe o nome do cliente (mínimo 2 caracteres).'),
   companyName: z.string().optional(),
@@ -22,8 +39,8 @@ const clientFormSchema = z.object({
   linkedin: z.string().optional(),
   tiktok: z.string().optional(),
   website: z.string().optional(),
-  primaryColor: z.string().optional(),
-  secondaryColor: z.string().optional(),
+  primaryColor: brandColorSchema,
+  secondaryColor: brandColorSchema,
   fonts: z.string().optional(),
   guidelines: z.string().optional(),
   notes: z.string().optional(),
@@ -50,12 +67,14 @@ export function ClientFormModal({
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
-      primaryColor: '#B94C37',
-      secondaryColor: '#71836A',
+      primaryColor: DEFAULT_PRIMARY_COLOR,
+      secondaryColor: DEFAULT_SECONDARY_COLOR,
     },
   });
 
@@ -73,8 +92,8 @@ export function ClientFormModal({
       linkedin: initialClient?.socialLinks?.linkedin ?? '',
       tiktok: initialClient?.socialLinks?.tiktok ?? '',
       website: initialClient?.socialLinks?.website ?? '',
-      primaryColor: initialClient?.brandIdentity?.primaryColor ?? '#B94C37',
-      secondaryColor: initialClient?.brandIdentity?.secondaryColor ?? '#71836A',
+      primaryColor: initialClient?.brandIdentity?.primaryColor ?? DEFAULT_PRIMARY_COLOR,
+      secondaryColor: initialClient?.brandIdentity?.secondaryColor ?? DEFAULT_SECONDARY_COLOR,
       fonts: initialClient?.brandIdentity?.fonts ?? '',
       guidelines: initialClient?.brandIdentity?.guidelines ?? '',
       notes: initialClient?.notes ?? '',
@@ -84,6 +103,8 @@ export function ClientFormModal({
   if (!open) return null;
 
   const handleFormSubmit = (values: ClientFormValues) => {
+    const primaryColor = normalizeHexColor(values.primaryColor);
+    const secondaryColor = normalizeHexColor(values.secondaryColor);
     const payload: SaveClientPayload = {
       name: values.name.trim(),
       ...(values.companyName?.trim() ? { companyName: values.companyName.trim() } : {}),
@@ -99,8 +120,8 @@ export function ClientFormModal({
         ...(values.website?.trim() ? { website: values.website.trim() } : {}),
       },
       brandIdentity: {
-        ...(values.primaryColor?.trim() ? { primaryColor: values.primaryColor.trim() } : {}),
-        ...(values.secondaryColor?.trim() ? { secondaryColor: values.secondaryColor.trim() } : {}),
+        ...(primaryColor ? { primaryColor } : {}),
+        ...(secondaryColor ? { secondaryColor } : {}),
         ...(values.fonts?.trim() ? { fonts: values.fonts.trim() } : {}),
         ...(values.guidelines?.trim() ? { guidelines: values.guidelines.trim() } : {}),
       },
@@ -228,11 +249,24 @@ export function ClientFormModal({
                   <Input
                     id="client-primary-color"
                     type="color"
-                    className="h-10 w-12 cursor-pointer p-1"
+                    className="h-10 w-12 shrink-0 cursor-pointer p-1"
+                    value={normalizeHexColor(watch('primaryColor')) ?? DEFAULT_PRIMARY_COLOR}
+                    onChange={(event) =>
+                      setValue('primaryColor', event.target.value, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  <Input
+                    aria-label="Código da cor primária"
+                    placeholder={DEFAULT_PRIMARY_COLOR}
                     {...register('primaryColor')}
                   />
-                  <Input placeholder="#B94C37" {...register('primaryColor')} />
                 </div>
+                {errors.primaryColor && (
+                  <p className="text-xs text-destructive">{errors.primaryColor.message}</p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label htmlFor="client-secondary-color">Cor secundária</Label>
@@ -240,11 +274,24 @@ export function ClientFormModal({
                   <Input
                     id="client-secondary-color"
                     type="color"
-                    className="h-10 w-12 cursor-pointer p-1"
+                    className="h-10 w-12 shrink-0 cursor-pointer p-1"
+                    value={normalizeHexColor(watch('secondaryColor')) ?? DEFAULT_SECONDARY_COLOR}
+                    onChange={(event) =>
+                      setValue('secondaryColor', event.target.value, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  <Input
+                    aria-label="Código da cor secundária"
+                    placeholder={DEFAULT_SECONDARY_COLOR}
                     {...register('secondaryColor')}
                   />
-                  <Input placeholder="#71836A" {...register('secondaryColor')} />
                 </div>
+                {errors.secondaryColor && (
+                  <p className="text-xs text-destructive">{errors.secondaryColor.message}</p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label htmlFor="client-fonts">Tipografia</Label>
