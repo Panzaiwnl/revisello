@@ -18,7 +18,9 @@ O Revisello adota banco de dados PostgreSQL compartilhado com **isolamento lógi
 ## 2. Autenticação (Supabase Auth + NestJS)
 
 - O frontend realiza cadastro, login, logout e recuperação de senha via Supabase Auth.
-- O backend NestJS valida o JWT recebido em `Authorization: Bearer <token>` usando a chave pública JWKS do projeto Supabase (`SUPABASE_URL/auth/v1/.well-known/jwks.json`) ou `SUPABASE_JWT_SECRET` (com validação de `iss`, `aud`, `exp` e assinatura).
+- O backend NestJS valida o JWT recebido em `Authorization: Bearer <token>` com `supabase.auth.getClaims()`, que confere assinatura e `exp` localmente usando a chave pública JWKS do projeto (`SUPABASE_URL/auth/v1/.well-known/jwks.json`, em cache por 10 minutos). O `SupabaseAuthGuard` confere também `iss` e `aud`.
+- **Revogação:** logout, banimento ou exclusão no Supabase Auth só têm efeito na API quando o access token expira (1 hora por padrão). A remoção de um membro da organização vale na requisição seguinte, pois `OrganizationMember` é consultado no banco a cada chamada.
+- Se o projeto voltar a usar chave HS256, `getClaims()` passa a consultar o Supabase Auth pela rede em toda requisição.
 - A chave `SUPABASE_SERVICE_ROLE_KEY` existe **exclusivamente** nas variáveis de ambiente do backend e nunca é exposta ao frontend ou em logs.
 
 ---

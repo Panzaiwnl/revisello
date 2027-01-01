@@ -7,15 +7,18 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { createClient, type JwtPayload, type SupabaseClient } from '@supabase/supabase-js';
 import { EnvConfig } from '../../config/env';
 import { AuthenticatedUser, RequestWithAuth } from './current-user.decorator';
 import { IS_PUBLIC_KEY } from './public.decorator';
+
+const USER_AUDIENCE = 'authenticated';
 
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
   private readonly logger = new Logger(SupabaseAuthGuard.name);
   private readonly supabase: SupabaseClient | null;
+  private readonly issuer: string | null;
 
   constructor(
     private readonly reflector: Reflector,
@@ -30,6 +33,7 @@ export class SupabaseAuthGuard implements CanActivate {
             auth: { persistSession: false, autoRefreshToken: false },
           })
         : null;
+    this.issuer = supabaseUrl ? `${supabaseUrl.replace(/\/+$/, '')}/auth/v1` : null;
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -52,9 +56,9 @@ export class SupabaseAuthGuard implements CanActivate {
       });
     }
 
-    const supabaseUser = await this.verifyToken(token);
-    const sub = typeof supabaseUser.id === 'string' ? supabaseUser.id : '';
-    const email = typeof supabaseUser.email === 'string' ? supabaseUser.email : '';
+    const claims = await this.verifyToken(token);
+    const sub = typeof claims.sub === 'string' ? claims.sub : '';
+    const email = typeof claims.email === 'string' ? claims.email : '';
 
     if (!sub || !email) {
       throw new UnauthorizedException({
@@ -63,7 +67,7 @@ export class SupabaseAuthGuard implements CanActivate {
       });
     }
 
-    const userMetadata = supabaseUser.user_metadata;
+    const userMetadata: unknown = claims.user_metadata;
     let fullName = email.split('@')[0] ?? 'Usuário';
     if (userMetadata && typeof userMetadata === 'object') {
       const meta = userMetadata as Record<string, unknown>;
@@ -96,7 +100,12 @@ export class SupabaseAuthGuard implements CanActivate {
     return token.trim();
   }
 
-  private async verifyToken(token: string): Promise<User> {
+  /**
+   * Verifies the JWT locally against the project's cached JWKS, avoiding a request to Supabase Auth
+   * on every call. A signed-out or banned user therefore keeps access until the token expires;
+   * organization membership is still checked in the database on every request.
+   */
+  private async verifyToken(token: string): Promise<JwtPayload> {
     if (!this.supabase) {
       throw new UnauthorizedException({
         code: 'AUTH_NOT_CONFIGURED',
@@ -105,15 +114,16 @@ export class SupabaseAuthGuard implements CanActivate {
     }
 
     try {
-      const { data, error } = await this.supabase.auth.getUser(token);
-      if (error || !data.user) {
-        this.logger.warn(`Supabase token verification failed: ${error?.message ?? 'no user'}`);
+      const { data, error } = await this.supabase.auth.getClaims(token);
+      const rejection = data ? this.findInvalidClaim(data.claims) : (error?.message ?? 'no claims');
+      if (!data || rejection) {
+        this.logger.warn(`Supabase token verification failed: ${rejection}`);
         throw new UnauthorizedException({
           code: 'INVALID_AUTH_TOKEN',
           message: 'Sessão expirada ou token de autenticação inválido.',
         });
       }
-      return data.user;
+      return data.claims;
     } catch (err) {
       if (err instanceof UnauthorizedException) {
         throw err;
@@ -126,5 +136,12 @@ export class SupabaseAuthGuard implements CanActivate {
         message: 'Sessão expirada ou token de autenticação inválido.',
       });
     }
+  }
+
+  /** getClaims checks the signature and `exp` only; issuer and audience are checked here. */
+  private findInvalidClaim(claims: JwtPayload): string | null {
+    if (claims.iss !== this.issuer) return 'unexpected issuer';
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    return audiences.includes(USER_AUDIENCE) ? null : 'unexpected audience';
   }
 }

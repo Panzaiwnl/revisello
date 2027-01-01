@@ -106,7 +106,7 @@ Request
   │
   ├── 1. Helmet / CORS restritivo / Rate Limiting (@nestjs/throttler)
   ├── 2. RequestId + Structured Logger Interceptor (Pino ou Nest Logger JSON)
-  ├── 3. SupabaseAuthGuard (valida JWT via JWKS / secret; ignora rotas @Public())
+  ├── 3. SupabaseAuthGuard (valida JWT localmente via JWKS; ignora rotas @Public())
   ├── 4. OrganizationContextGuard (lê X-Organization-Id, valida OrganizationMember ativo)
   ├── 5. RolesGuard (verifica @Roles(...) contra o papel do membro na organização)
   ├── 6. ValidationPipe (whitelist: true, forbidNonWhitelisted: true, transform: true)
